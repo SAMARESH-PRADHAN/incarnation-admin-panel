@@ -14,6 +14,14 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
+import { Route as AdminExclusiveProductsIndexRouteImport } from './routes/admin.exclusive-products.index'
+import { Route as AdminExclusiveProductsNewRouteImport } from './routes/admin.exclusive-products.new'
+import { Route as AdminProductsIndexRouteImport } from './routes/admin.products.index'
+import { Route as AdminProductsNewRouteImport } from './routes/admin.products.new'
+import { Route as AdminExclusiveProductsIdIndexRouteImport } from './routes/admin.exclusive-products.$id.index'
+import { Route as AdminExclusiveProductsIdEditRouteImport } from './routes/admin.exclusive-products.$id.edit'
+import { Route as AdminProductsIdIndexRouteImport } from './routes/admin.products.$id.index'
+import { Route as AdminProductsIdEditRouteImport } from './routes/admin.products.$id.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +48,50 @@ const AdminDashboardRoute = AdminDashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminExclusiveProductsIndexRoute =
+  AdminExclusiveProductsIndexRouteImport.update({
+    id: '/exclusive-products/',
+    path: '/exclusive-products/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminExclusiveProductsNewRoute =
+  AdminExclusiveProductsNewRouteImport.update({
+    id: '/exclusive-products/new',
+    path: '/exclusive-products/new',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductsIndexRoute = AdminProductsIndexRouteImport.update({
+  id: '/products/',
+  path: '/products/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminProductsNewRoute = AdminProductsNewRouteImport.update({
+  id: '/products/new',
+  path: '/products/new',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminExclusiveProductsIdIndexRoute =
+  AdminExclusiveProductsIdIndexRouteImport.update({
+    id: '/exclusive-products/$id/',
+    path: '/exclusive-products/$id/',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminExclusiveProductsIdEditRoute =
+  AdminExclusiveProductsIdEditRouteImport.update({
+    id: '/exclusive-products/$id/edit',
+    path: '/exclusive-products/$id/edit',
+    getParentRoute: () => AdminRoute,
+  } as any)
+const AdminProductsIdIndexRoute = AdminProductsIdIndexRouteImport.update({
+  id: '/products/$id/',
+  path: '/products/$id/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminProductsIdEditRoute = AdminProductsIdEditRouteImport.update({
+  id: '/products/$id/edit',
+  path: '/products/$id/edit',
+  getParentRoute: () => AdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,12 +99,28 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/exclusive-products/new': typeof AdminExclusiveProductsNewRoute
+  '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/exclusive-products/': typeof AdminExclusiveProductsIndexRoute
+  '/admin/products/': typeof AdminProductsIndexRoute
+  '/admin/exclusive-products/$id/edit': typeof AdminExclusiveProductsIdEditRoute
+  '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
+  '/admin/exclusive-products/$id/': typeof AdminExclusiveProductsIdIndexRoute
+  '/admin/products/$id/': typeof AdminProductsIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin': typeof AdminIndexRoute
+  '/admin/exclusive-products/new': typeof AdminExclusiveProductsNewRoute
+  '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/exclusive-products': typeof AdminExclusiveProductsIndexRoute
+  '/admin/products': typeof AdminProductsIndexRoute
+  '/admin/exclusive-products/$id/edit': typeof AdminExclusiveProductsIdEditRoute
+  '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
+  '/admin/exclusive-products/$id': typeof AdminExclusiveProductsIdIndexRoute
+  '/admin/products/$id': typeof AdminProductsIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -61,13 +129,60 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/': typeof AdminIndexRoute
+  '/admin/exclusive-products/new': typeof AdminExclusiveProductsNewRoute
+  '/admin/products/new': typeof AdminProductsNewRoute
+  '/admin/exclusive-products/': typeof AdminExclusiveProductsIndexRoute
+  '/admin/products/': typeof AdminProductsIndexRoute
+  '/admin/exclusive-products/$id/edit': typeof AdminExclusiveProductsIdEditRoute
+  '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
+  '/admin/exclusive-products/$id/': typeof AdminExclusiveProductsIdIndexRoute
+  '/admin/products/$id/': typeof AdminProductsIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/admin' | '/login' | '/admin/dashboard' | '/admin/'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/login'
+    | '/admin/dashboard'
+    | '/admin/'
+    | '/admin/exclusive-products/new'
+    | '/admin/products/new'
+    | '/admin/exclusive-products/'
+    | '/admin/products/'
+    | '/admin/exclusive-products/$id/edit'
+    | '/admin/products/$id/edit'
+    | '/admin/exclusive-products/$id/'
+    | '/admin/products/$id/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/login' | '/admin/dashboard' | '/admin'
-  id: '__root__' | '/' | '/admin' | '/login' | '/admin/dashboard' | '/admin/'
+  to:
+    | '/'
+    | '/login'
+    | '/admin/dashboard'
+    | '/admin'
+    | '/admin/exclusive-products/new'
+    | '/admin/products/new'
+    | '/admin/exclusive-products'
+    | '/admin/products'
+    | '/admin/exclusive-products/$id/edit'
+    | '/admin/products/$id/edit'
+    | '/admin/exclusive-products/$id'
+    | '/admin/products/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/login'
+    | '/admin/dashboard'
+    | '/admin/'
+    | '/admin/exclusive-products/new'
+    | '/admin/products/new'
+    | '/admin/exclusive-products/'
+    | '/admin/products/'
+    | '/admin/exclusive-products/$id/edit'
+    | '/admin/products/$id/edit'
+    | '/admin/exclusive-products/$id/'
+    | '/admin/products/$id/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -113,17 +228,89 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminDashboardRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/exclusive-products/': {
+      id: '/admin/exclusive-products/'
+      path: '/exclusive-products'
+      fullPath: '/admin/exclusive-products/'
+      preLoaderRoute: typeof AdminExclusiveProductsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/exclusive-products/new': {
+      id: '/admin/exclusive-products/new'
+      path: '/exclusive-products/new'
+      fullPath: '/admin/exclusive-products/new'
+      preLoaderRoute: typeof AdminExclusiveProductsNewRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/products/': {
+      id: '/admin/products/'
+      path: '/products'
+      fullPath: '/admin/products/'
+      preLoaderRoute: typeof AdminProductsIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/products/new': {
+      id: '/admin/products/new'
+      path: '/products/new'
+      fullPath: '/admin/products/new'
+      preLoaderRoute: typeof AdminProductsNewRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/exclusive-products/$id/': {
+      id: '/admin/exclusive-products/$id/'
+      path: '/exclusive-products/$id'
+      fullPath: '/admin/exclusive-products/$id/'
+      preLoaderRoute: typeof AdminExclusiveProductsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/exclusive-products/$id/edit': {
+      id: '/admin/exclusive-products/$id/edit'
+      path: '/exclusive-products/$id/edit'
+      fullPath: '/admin/exclusive-products/$id/edit'
+      preLoaderRoute: typeof AdminExclusiveProductsIdEditRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/products/$id/': {
+      id: '/admin/products/$id/'
+      path: '/products/$id'
+      fullPath: '/admin/products/$id/'
+      preLoaderRoute: typeof AdminProductsIdIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/products/$id/edit': {
+      id: '/admin/products/$id/edit'
+      path: '/products/$id/edit'
+      fullPath: '/admin/products/$id/edit'
+      preLoaderRoute: typeof AdminProductsIdEditRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
 interface AdminRouteChildren {
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminIndexRoute: typeof AdminIndexRoute
+  AdminExclusiveProductsNewRoute: typeof AdminExclusiveProductsNewRoute
+  AdminProductsNewRoute: typeof AdminProductsNewRoute
+  AdminExclusiveProductsIndexRoute: typeof AdminExclusiveProductsIndexRoute
+  AdminProductsIndexRoute: typeof AdminProductsIndexRoute
+  AdminExclusiveProductsIdEditRoute: typeof AdminExclusiveProductsIdEditRoute
+  AdminProductsIdEditRoute: typeof AdminProductsIdEditRoute
+  AdminExclusiveProductsIdIndexRoute: typeof AdminExclusiveProductsIdIndexRoute
+  AdminProductsIdIndexRoute: typeof AdminProductsIdIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminDashboardRoute: AdminDashboardRoute,
   AdminIndexRoute: AdminIndexRoute,
+  AdminExclusiveProductsNewRoute: AdminExclusiveProductsNewRoute,
+  AdminProductsNewRoute: AdminProductsNewRoute,
+  AdminExclusiveProductsIndexRoute: AdminExclusiveProductsIndexRoute,
+  AdminProductsIndexRoute: AdminProductsIndexRoute,
+  AdminExclusiveProductsIdEditRoute: AdminExclusiveProductsIdEditRoute,
+  AdminProductsIdEditRoute: AdminProductsIdEditRoute,
+  AdminExclusiveProductsIdIndexRoute: AdminExclusiveProductsIdIndexRoute,
+  AdminProductsIdIndexRoute: AdminProductsIdIndexRoute,
 }
 
 const AdminRouteWithChildren = AdminRoute._addFileChildren(AdminRouteChildren)
