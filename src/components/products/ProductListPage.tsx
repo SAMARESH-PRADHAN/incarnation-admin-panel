@@ -88,7 +88,10 @@ export function ProductListPage({ kind }: { kind: ProductKind }) {
   };
 
   const exportExcel = async () => {
-    if (!filtered.length) return toast.error("Nothing to export with the current filters.");
+    if (!filtered.length) {
+      toast.error("Nothing to export with the current filters.");
+      return;
+    }
     await exportToExcel(`incarnation-${kind === "standard" ? "products" : "exclusive-products"}-${formatDate(new Date()).replace(/ /g, "-")}`, [
       { name: meta.plural, rows: filtered.map(productExportRow) },
     ]);

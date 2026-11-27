@@ -16,6 +16,8 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
 import { Route as AdminExclusiveProductsIndexRouteImport } from './routes/admin.exclusive-products.index'
 import { Route as AdminExclusiveProductsNewRouteImport } from './routes/admin.exclusive-products.new'
+import { Route as AdminOrdersIndexRouteImport } from './routes/admin.orders.index'
+import { Route as AdminOrdersIdRouteImport } from './routes/admin.orders.$id'
 import { Route as AdminProductsIndexRouteImport } from './routes/admin.products.index'
 import { Route as AdminProductsNewRouteImport } from './routes/admin.products.new'
 import { Route as AdminExclusiveProductsIdIndexRouteImport } from './routes/admin.exclusive-products.$id.index'
@@ -60,6 +62,16 @@ const AdminExclusiveProductsNewRoute =
     path: '/exclusive-products/new',
     getParentRoute: () => AdminRoute,
   } as any)
+const AdminOrdersIndexRoute = AdminOrdersIndexRouteImport.update({
+  id: '/orders/',
+  path: '/orders/',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOrdersIdRoute = AdminOrdersIdRouteImport.update({
+  id: '/orders/$id',
+  path: '/orders/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminProductsIndexRoute = AdminProductsIndexRouteImport.update({
   id: '/products/',
   path: '/products/',
@@ -100,8 +112,10 @@ export interface FileRoutesByFullPath {
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/exclusive-products/new': typeof AdminExclusiveProductsNewRoute
+  '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/exclusive-products/': typeof AdminExclusiveProductsIndexRoute
+  '/admin/orders/': typeof AdminOrdersIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
   '/admin/exclusive-products/$id/edit': typeof AdminExclusiveProductsIdEditRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
@@ -114,8 +128,10 @@ export interface FileRoutesByTo {
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin': typeof AdminIndexRoute
   '/admin/exclusive-products/new': typeof AdminExclusiveProductsNewRoute
+  '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/exclusive-products': typeof AdminExclusiveProductsIndexRoute
+  '/admin/orders': typeof AdminOrdersIndexRoute
   '/admin/products': typeof AdminProductsIndexRoute
   '/admin/exclusive-products/$id/edit': typeof AdminExclusiveProductsIdEditRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
@@ -130,8 +146,10 @@ export interface FileRoutesById {
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/': typeof AdminIndexRoute
   '/admin/exclusive-products/new': typeof AdminExclusiveProductsNewRoute
+  '/admin/orders/$id': typeof AdminOrdersIdRoute
   '/admin/products/new': typeof AdminProductsNewRoute
   '/admin/exclusive-products/': typeof AdminExclusiveProductsIndexRoute
+  '/admin/orders/': typeof AdminOrdersIndexRoute
   '/admin/products/': typeof AdminProductsIndexRoute
   '/admin/exclusive-products/$id/edit': typeof AdminExclusiveProductsIdEditRoute
   '/admin/products/$id/edit': typeof AdminProductsIdEditRoute
@@ -147,8 +165,10 @@ export interface FileRouteTypes {
     | '/admin/dashboard'
     | '/admin/'
     | '/admin/exclusive-products/new'
+    | '/admin/orders/$id'
     | '/admin/products/new'
     | '/admin/exclusive-products/'
+    | '/admin/orders/'
     | '/admin/products/'
     | '/admin/exclusive-products/$id/edit'
     | '/admin/products/$id/edit'
@@ -161,8 +181,10 @@ export interface FileRouteTypes {
     | '/admin/dashboard'
     | '/admin'
     | '/admin/exclusive-products/new'
+    | '/admin/orders/$id'
     | '/admin/products/new'
     | '/admin/exclusive-products'
+    | '/admin/orders'
     | '/admin/products'
     | '/admin/exclusive-products/$id/edit'
     | '/admin/products/$id/edit'
@@ -176,8 +198,10 @@ export interface FileRouteTypes {
     | '/admin/dashboard'
     | '/admin/'
     | '/admin/exclusive-products/new'
+    | '/admin/orders/$id'
     | '/admin/products/new'
     | '/admin/exclusive-products/'
+    | '/admin/orders/'
     | '/admin/products/'
     | '/admin/exclusive-products/$id/edit'
     | '/admin/products/$id/edit'
@@ -242,6 +266,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminExclusiveProductsNewRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/orders/': {
+      id: '/admin/orders/'
+      path: '/orders'
+      fullPath: '/admin/orders/'
+      preLoaderRoute: typeof AdminOrdersIndexRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/orders/$id': {
+      id: '/admin/orders/$id'
+      path: '/orders/$id'
+      fullPath: '/admin/orders/$id'
+      preLoaderRoute: typeof AdminOrdersIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/products/': {
       id: '/admin/products/'
       path: '/products'
@@ -291,8 +329,10 @@ interface AdminRouteChildren {
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminExclusiveProductsNewRoute: typeof AdminExclusiveProductsNewRoute
+  AdminOrdersIdRoute: typeof AdminOrdersIdRoute
   AdminProductsNewRoute: typeof AdminProductsNewRoute
   AdminExclusiveProductsIndexRoute: typeof AdminExclusiveProductsIndexRoute
+  AdminOrdersIndexRoute: typeof AdminOrdersIndexRoute
   AdminProductsIndexRoute: typeof AdminProductsIndexRoute
   AdminExclusiveProductsIdEditRoute: typeof AdminExclusiveProductsIdEditRoute
   AdminProductsIdEditRoute: typeof AdminProductsIdEditRoute
@@ -304,8 +344,10 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminDashboardRoute: AdminDashboardRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminExclusiveProductsNewRoute: AdminExclusiveProductsNewRoute,
+  AdminOrdersIdRoute: AdminOrdersIdRoute,
   AdminProductsNewRoute: AdminProductsNewRoute,
   AdminExclusiveProductsIndexRoute: AdminExclusiveProductsIndexRoute,
+  AdminOrdersIndexRoute: AdminOrdersIndexRoute,
   AdminProductsIndexRoute: AdminProductsIndexRoute,
   AdminExclusiveProductsIdEditRoute: AdminExclusiveProductsIdEditRoute,
   AdminProductsIdEditRoute: AdminProductsIdEditRoute,
