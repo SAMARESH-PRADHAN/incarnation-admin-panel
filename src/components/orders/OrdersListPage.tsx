@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useSalesFilters } from "@/hooks/use-sales-filters";
+import { filterOrders } from "@/lib/sales-filters";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { endOfDay, startOfDay } from "date-fns";
 import { Download, Eye, FileDown, MoreHorizontal, RefreshCw, ShoppingBag } from "lucide-react";
@@ -47,21 +49,13 @@ export function OrdersListPage() {
   const settings = useSettings();
   const loading = useSimulatedLoading();
   const navigate = useNavigate();
-  const [f, setF] = useState<Filters>(EMPTY);
+  const { filters, setFilters, reset, dates, setDates } = useSalesFilters("/admin/orders");
+  const f = { q: filters.q ?? "", status: filters.status ?? ALL, payment: filters.payment ?? ALL, dates };
+  const setF = (next: Filters) => { setFilters({ q: next.q, status: next.status, payment: next.payment }); };
   const [editing, setEditing] = useState<{ order: Order; status?: OrderStatus } | null>(null);
   const payById = useMemo(() => new Map(payments.map((p) => [p.id, p])), [payments]);
 
-  const filtered = useMemo(() => {
-    const q = f.q.trim().toLowerCase();
-    return orders.filter((o) => {
-      if (q && ![o.orderNumber, o.customerName, o.customerEmail, o.customerPhone, o.productName].some((v) => v.toLowerCase().includes(q))) return false;
-      if (f.status !== ALL && o.status !== f.status) return false;
-      if (f.payment !== ALL && payById.get(o.paymentId)?.status !== f.payment) return false;
-      if (f.dates.from && new Date(o.createdAt) < startOfDay(f.dates.from)) return false;
-      if (f.dates.from && new Date(o.createdAt) > endOfDay(f.dates.to ?? f.dates.from)) return false;
-      return true;
-    });
-  }, [orders, f, payById]);
+  const filtered = filterOrders(orders, payments, filters);
 
   const activeCount = (f.status !== ALL ? 1 : 0) + (f.payment !== ALL ? 1 : 0) + (f.dates.from ? 1 : 0);
   const view = (o: Order) => navigate({ to: "/admin/orders/$id", params: { id: o.id } });
@@ -191,7 +185,7 @@ export function OrdersListPage() {
       <FilterBar
         search={<SearchInput value={f.q} onChange={(q) => setF({ ...f, q })} placeholder="Search order no., customer, phone or product…" label="Search orders" />}
         activeCount={activeCount}
-        onReset={() => setF(EMPTY)}
+        onReset={reset}
       >
         <FilterField label="Order status">
           <SimpleSelect ariaLabel="Order status" value={f.status} onChange={(status) => setF({ ...f, status })} options={[{ value: ALL, label: "All statuses" }, ...ORDER_STATUSES.map((s) => ({ value: s, label: ORDER_STATUS_LABEL[s] }))]} />
@@ -200,7 +194,7 @@ export function OrdersListPage() {
           <SimpleSelect ariaLabel="Payment status" value={f.payment} onChange={(payment) => setF({ ...f, payment })} options={[{ value: ALL, label: "All payments" }, ...PAYMENT_STATUSES.map((s) => ({ value: s, label: PAYMENT_STATUS_LABEL[s] }))]} />
         </FilterField>
         <FilterField label="Order date" className="lg:w-64">
-          <DateRangePicker value={f.dates} onChange={(dates) => setF({ ...f, dates })} />
+          <DateRangePicker value={f.dates} onChange={setDates} />
         </FilterField>
       </FilterBar>
       {loading ? (
@@ -213,7 +207,7 @@ export function OrdersListPage() {
           getRowId={(o) => o.id}
           initialSort={{ id: "order", dir: "desc" }}
           onRowClick={view}
-          empty={<EmptyState icon={ShoppingBag} title="No orders found" description="Try a different search or clear the filters." actions={<Button variant="outline" onClick={() => setF(EMPTY)}>Reset Filters</Button>} />}
+          empty={<EmptyState icon={ShoppingBag} title="No orders found" description="Try a different search or clear the filters." actions={<Button variant="outline" onClick={reset}>Reset Filters</Button>} />}
           mobileCard={(o) => {
             const p = payById.get(o.paymentId);
             return (

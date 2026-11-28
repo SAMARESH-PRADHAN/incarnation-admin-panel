@@ -28,3 +28,8 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Frontend architecture
+- Keep Sales data in the existing repository/services layer over browser storage; UI subscribes with useCollection so updates are reflected across pages.
+- Keep shareable Sales filters in route search parameters, with shared validation and filtering helpers outside src/routes; route files contain only routing and page composition.
+- Generate invoices and spreadsheets on demand in browser event handlers; never load export libraries during SSR.
