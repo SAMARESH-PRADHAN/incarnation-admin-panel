@@ -6,6 +6,7 @@ import { NAV_GROUPS } from "@/config/navigation";
 import { useCollection } from "@/hooks/use-store";
 import { CustomerService, ExclusiveProductService, OrderService, ProductService } from "@/services";
 import { formatINR } from "@/lib/format";
+import { Button } from "@/components/ui/button";
 
 export function GlobalSearch() {
   const [open, setOpen] = useState(false);
@@ -33,7 +34,8 @@ export function GlobalSearch() {
 
   return (
     <>
-      <button
+      <Button
+        variant="outline"
         type="button"
         onClick={() => setOpen(true)}
         className="flex h-9 w-full max-w-xs items-center gap-2 rounded-lg border bg-card px-3 text-sm text-muted-foreground transition-colors hover:border-ring/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
@@ -42,7 +44,7 @@ export function GlobalSearch() {
         <Search className="size-4" />
         <span className="hidden flex-1 text-left md:inline">Search anything…</span>
         <kbd className="hidden rounded border bg-surface px-1.5 font-mono text-[10px] md:inline">⌘K</kbd>
-      </button>
+      </Button>
       <CommandDialog open={open} onOpenChange={setOpen}>
         <CommandInput placeholder="Search orders, products, customers or pages…" />
         <CommandList>
@@ -65,12 +67,12 @@ export function GlobalSearch() {
           </CommandGroup>
           <CommandGroup heading="Products">
             {products.map((p) => (
-              <CommandItem key={p.id} value={`${p.code} ${p.name}`} onSelect={() => go(() => void navigate({ to: "/admin/products/$id", params: { id: p.id } }))}>
+              <CommandItem key={p.id} value={`${p.code} ${p.name}`} onSelect={() => go(() => void navigate({ to: "/admin/products/$id", params: { id: p.id }, search: {} }))}>
                 <span className="font-mono text-xs">{p.code}</span> {p.name}
               </CommandItem>
             ))}
             {exclusive.map((p) => (
-              <CommandItem key={p.id} value={`${p.code} ${p.name} exclusive`} onSelect={() => go(() => void navigate({ to: "/admin/exclusive-products/$id", params: { id: p.id } }))}>
+              <CommandItem key={p.id} value={`${p.code} ${p.name} exclusive`} onSelect={() => go(() => void navigate({ to: "/admin/exclusive-products/$id", params: { id: p.id }, search: {} }))}>
                 <span className="font-mono text-xs">{p.code}</span> {p.name}
               </CommandItem>
             ))}
