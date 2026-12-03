@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { CommandDialog, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { NAV_GROUPS } from "@/config/navigation";
+import { NAV_GROUPS, type NavItem } from "@/config/navigation";
 import { useCollection } from "@/hooks/use-store";
 import { CustomerService, ExclusiveProductService, OrderService, ProductService } from "@/services";
 import { formatINR } from "@/lib/format";
@@ -50,7 +50,7 @@ export function GlobalSearch() {
         <CommandList>
           <CommandEmpty>No results found.</CommandEmpty>
           <CommandGroup heading="Pages">
-            {NAV_GROUPS.flatMap((g) => g.items).map((i) => (
+            {NAV_GROUPS.flatMap((g): readonly NavItem[] => g.items).map((i) => (
               <CommandItem key={i.to} value={`page ${i.title}`} onSelect={() => go(() => void navigate({ to: i.to }))}>
                 <i.icon /> {i.title}
               </CommandItem>

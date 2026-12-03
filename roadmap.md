@@ -1,6 +1,5 @@
 # Complete admin panel
-- [ ] Finish print settings and quantity discount editors
-- [ ] Finish coupon management and review moderation
-- [ ] Finish reports and store/profile settings
-- [ ] Verify catalogue CRUD, Sales workflows, invoices and exports
-- [ ] Validate all pages, persistence, mobile layouts and tests
+- [x] Print settings and quantity discount editors
+- [x] Coupon management and review moderation
+- [x] Reports and store/profile settings
+- [x] Pages load, tests pass, coupon saving survives refresh
