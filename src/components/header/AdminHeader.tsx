@@ -16,7 +16,7 @@ import { useSettings } from "@/hooks/use-store";
 import { AuthService } from "@/services/auth";
 import { initials } from "@/lib/format";
 import { GlobalSearch } from "./GlobalSearch";
-import { Notifications } from "./Notifications";
+import { ThemeToggle } from "./ThemeToggle";
 import { toast } from "sonner";
 
 const LINKABLE = ["/admin/products", "/admin/exclusive-products", "/admin/orders", "/admin/customers"] as const;
@@ -71,7 +71,7 @@ export function AdminHeader() {
         <div className="w-9 md:w-64">
           <GlobalSearch />
         </div>
-        <Notifications />
+        <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2 rounded-full p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/60" aria-label="Admin profile menu">
             <span className="grid size-8 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{initials(settings.adminName)}</span>
