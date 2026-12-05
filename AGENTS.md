@@ -33,6 +33,7 @@ use the editor.
 - Keep Sales data in the existing repository/services layer over browser storage; UI subscribes with useCollection so updates are reflected across pages.
 - Keep shareable Sales filters in route search parameters, with shared validation and filtering helpers outside src/routes; route files contain only routing and page composition.
 - Generate invoices and spreadsheets on demand in browser event handlers; never load export libraries during SSR.
+- Build styled workbooks with the shared ExcelJS export helper and deliver them through ExportButton; this centralizes formats, summary formulas, feedback, and touch-device download activation without changing stored data.
 - Keep catalogue pricing editors and coupon validation in reusable feature modules; saved changes use domain services and never rewrite historical order prices.
 - Compose reports from the shared analytics helpers and date ranges so dashboard and exports use the same calculations.
 - Use the shared fulfilment sequence and guarded next-stage helper for workflow controls; historical non-fulfilment statuses remain readable without becoming selectable transitions.
