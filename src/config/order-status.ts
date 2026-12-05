@@ -12,6 +12,16 @@ export const ORDER_STATUS_SEQUENCE: OrderStatus[] = [
 
 export const ORDER_STATUSES: OrderStatus[] = [...ORDER_STATUS_SEQUENCE, "cancelled"];
 
+/** Historical cancelled orders are not an active fulfilment stage. */
+export function isFulfilmentStatus(status: string): status is OrderStatus {
+  return ORDER_STATUS_SEQUENCE.some((stage) => stage === status);
+}
+
+export function nextFulfilmentStatus(status: OrderStatus): OrderStatus | undefined {
+  const index = ORDER_STATUS_SEQUENCE.indexOf(status);
+  return index < 0 ? undefined : ORDER_STATUS_SEQUENCE[index + 1];
+}
+
 export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
   placed: "Order Placed",
   confirmed: "Confirmed",

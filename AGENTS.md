@@ -35,3 +35,4 @@ use the editor.
 - Generate invoices and spreadsheets on demand in browser event handlers; never load export libraries during SSR.
 - Keep catalogue pricing editors and coupon validation in reusable feature modules; saved changes use domain services and never rewrite historical order prices.
 - Compose reports from the shared analytics helpers and date ranges so dashboard and exports use the same calculations.
+- Use the shared fulfilment sequence and guarded next-stage helper for workflow controls; historical non-fulfilment statuses remain readable without becoming selectable transitions.

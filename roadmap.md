@@ -3,3 +3,8 @@
 - [x] Coupon management and review moderation
 - [x] Reports and store/profile settings
 - [x] Pages load, tests pass, coupon saving survives refresh
+
+## Order Updates refinement
+- [x] Restrict workflow columns and status selection to active fulfilment stages
+- [x] Add mobile column switching, snap scrolling, and accessible list actions
+- [x] Verify fulfilment rules, routes, saved updates, and mobile/tablet layouts

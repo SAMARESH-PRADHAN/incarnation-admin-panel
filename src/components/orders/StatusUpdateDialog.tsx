@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SimpleSelect } from "@/components/common/SimpleSelect";
-import { ORDER_STATUSES, ORDER_STATUS_LABEL } from "@/config/order-status";
+import { isFulfilmentStatus, ORDER_STATUS_SEQUENCE, ORDER_STATUS_LABEL } from "@/config/order-status";
 import { OrderService } from "@/services";
 import type { Order, OrderStatus } from "@/types";
 
@@ -23,13 +23,14 @@ export function StatusUpdateDialog({
   const [note, setNote] = useState("");
   useEffect(() => {
     if (order) {
-      setStatus(initialStatus ?? order.status);
+      const proposed = initialStatus ?? order.status;
+      setStatus(isFulfilmentStatus(proposed) ? proposed : "placed");
       setNote("");
     }
   }, [order, initialStatus]);
 
   const save = () => {
-    if (!order) return;
+    if (!order || !isFulfilmentStatus(status)) return;
     if (status === order.status && !note.trim()) {
       toast.error("Choose a new status or add a note.");
       return;
@@ -53,9 +54,10 @@ export function StatusUpdateDialog({
             <Label htmlFor="new-status">New status</Label>
             <SimpleSelect
               id="new-status"
+              className="min-h-10"
               value={status}
-              onChange={(v) => setStatus(v as OrderStatus)}
-              options={ORDER_STATUSES.map((s) => ({ value: s, label: ORDER_STATUS_LABEL[s] }))}
+              onChange={(v) => isFulfilmentStatus(v) && setStatus(v)}
+              options={ORDER_STATUS_SEQUENCE.map((s) => ({ value: s, label: ORDER_STATUS_LABEL[s] }))}
             />
           </div>
           <div className="grid gap-1.5">
@@ -64,8 +66,8 @@ export function StatusUpdateDialog({
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
-          <Button onClick={save}>Save update</Button>
+          <Button className="min-h-10" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
+          <Button className="min-h-10" onClick={save}>Save update</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

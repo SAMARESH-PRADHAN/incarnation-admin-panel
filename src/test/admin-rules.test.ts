@@ -8,11 +8,23 @@ import { STORAGE_KEYS } from "@/lib/storage/keys";
 import { storageService } from "@/lib/storage/storage-service";
 import { allCategoryPairs } from "@/config/categories";
 import { filterOrders } from "@/lib/sales-filters";
+import { isFulfilmentStatus, nextFulfilmentStatus, ORDER_STATUS_SEQUENCE } from "@/config/order-status";
 
 const now = new Date("2026-12-01T05:46:00.000Z");
 const data = buildSeedData(now);
 const coupon = data.coupons[0];
 if (!coupon) throw new Error("Coupon fixture missing");
+
+describe("Active fulfilment workflow", () => {
+  it("allows exactly the six delivery stages and excludes cancellation", () => {
+    expect(ORDER_STATUS_SEQUENCE).toEqual(["placed", "confirmed", "packed", "shipped", "out_for_delivery", "delivered"]);
+    expect(isFulfilmentStatus("cancelled")).toBe(false);
+  });
+  it("advances next-step actions only through active delivery stages", () => {
+    expect(ORDER_STATUS_SEQUENCE.map(nextFulfilmentStatus)).toEqual(["confirmed", "packed", "shipped", "out_for_delivery", "delivered", undefined]);
+    expect(nextFulfilmentStatus("cancelled")).toBeUndefined();
+  });
+});
 
 describe("Catalogue pricing", () => {
   it("keeps scrub tiers at INR 651, 591, 500, 450 and 391", () => {
