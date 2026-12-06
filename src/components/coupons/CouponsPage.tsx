@@ -19,6 +19,7 @@ import { CouponService, OrderService, createId } from "@/services";
 import { validateCoupon, couponState, couponUsage } from "@/lib/admin-validation";
 import { formatDate, formatINR } from "@/lib/format";
 import { exportToExcel } from "@/lib/export";
+import { ExportButton } from "@/components/common/ExportButton";
 import type { Coupon } from "@/types";
 
 function newCoupon(): Coupon {
@@ -43,8 +44,8 @@ export function CouponsPage() {
     { id: "usage", header: "Usage", sortValue: (c) => couponUsage(c, orders), cell: (c) => <span className="tabular">{couponUsage(c, orders)} / {c.usageLimit}</span> },
     { id: "status", header: "Status", cell: state }, { id: "actions", header: "Actions", cell: actions },
   ];
-  const exportExcel = async () => { try { await exportToExcel("incarnation-coupons", [{ name: "Coupons", rows: filtered.map((c) => ({ Code: c.code, Discount: offer(c), MinimumQuantity: c.minQuantity, MinimumValue: c.minOrderValue, Usage: couponUsage(c, orders), Limit: c.usageLimit, Status: couponState(c, orders), From: formatDate(c.validFrom), Until: formatDate(c.validUntil) })) }]); toast.success("Coupons exported."); } catch { toast.error("Could not export coupons."); } };
-  return <div className="space-y-6"><PageHeader eyebrow="Catalogue" title="Coupon Codes" actions={<><Button variant="outline" disabled={!filtered.length} onClick={() => void exportExcel()}><Download /> Export Excel</Button><Button onClick={() => setEditing(newCoupon())}><Plus /> Add coupon</Button></>} />
+  const exportExcel = async () => exportToExcel("incarnation-coupons", [{ name: "Coupons", rows: filtered.map((c) => ({ Code: c.code, "Discount type": c.discountType, "Discount (%)": c.discountType === "percentage" ? c.discountValue : null, "Discount value (₹)": c.discountType === "fixed" ? c.discountValue : null, "Minimum quantity": c.minQuantity, "Minimum order value (₹)": c.minOrderValue, "Maximum discount (₹)": c.maxDiscount, "Usage count": couponUsage(c, orders), "Usage limit": c.usageLimit, Status: couponState(c, orders), "Valid from": new Date(c.validFrom), "Expiry date": new Date(c.validUntil) })) }]);
+  return <div className="space-y-6"><PageHeader eyebrow="Catalogue" title="Coupon Codes" actions={<><ExportButton action={exportExcel} disabled={!filtered.length} /><Button onClick={() => setEditing(newCoupon())}><Plus /> Add coupon</Button></>} />
     <FilterBar search={<SearchInput label="Search coupons" value={q} onChange={setQ} placeholder="Search code or description…" />} activeCount={Number(status !== "all")} onReset={() => { setQ(""); setStatus("all"); }}><FilterField label="Status"><SimpleSelect ariaLabel="Coupon status" value={status} onChange={setStatus} options={["all", "active", "inactive", "scheduled", "expired", "exhausted"].map((v) => ({ value: v, label: v === "all" ? "All statuses" : v.charAt(0).toUpperCase() + v.slice(1) }))} /></FilterField></FilterBar>
     <DataTable rows={filtered} columns={columns} getRowId={(c) => c.id} empty={<EmptyState icon={Ticket} title="No coupons found" />} mobileCard={(c) => <div className="space-y-2"><div className="flex justify-between gap-2"><span className="font-mono font-semibold">{c.code}</span>{state(c)}</div><p className="text-sm">{offer(c)} off · {c.minQuantity}+ pcs · {formatINR(c.minOrderValue)} minimum</p><p className="text-xs text-muted-foreground">{formatDate(c.validUntil)} · {couponUsage(c, orders)} / {c.usageLimit} used</p>{actions(c)}</div>} />
     {editing && <CouponEditor key={editing.id} initial={editing} others={coupons} onClose={() => setEditing(null)} />}

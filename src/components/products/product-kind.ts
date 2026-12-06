@@ -21,10 +21,12 @@ export function isStandard(p: BaseProduct): p is Product {
 export function productExportRow(p: BaseProduct): Row {
   const std = isStandard(p);
   return {
-    "Product Code": p.code,
+    SKU: p.code,
     "Product Name": p.name,
     Description: p.description,
     ...(std ? { Category: categoryName(p.categoryId), Subcategory: subcategoryName(p.categoryId, p.subcategoryId) } : {}),
+    "Stock status": "Not tracked",
+    Featured: "Not tracked",
     "Original Price (₹)": p.originalPrice,
     "Price (₹)": p.price,
     "Final Price (₹)": p.finalPrice,
@@ -39,6 +41,6 @@ export function productExportRow(p: BaseProduct): Row {
     Colors: p.overview.colors,
     "Wash Care": p.washCare.join(" | "),
     "Design Guidelines": p.designGuidelines.join(" | "),
-    "Created Date": formatDate(p.createdAt),
+    "Created Date": new Date(p.createdAt),
   };
 }

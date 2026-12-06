@@ -16,6 +16,7 @@ import { CustomerService, OrderService } from "@/services";
 import { customerStats } from "@/lib/analytics";
 import { formatDate, formatINR, initials } from "@/lib/format";
 import { exportToExcel } from "@/lib/export";
+import { ExportButton } from "@/components/common/ExportButton";
 import type { Customer } from "@/types";
 
 export function CustomersPage() {
@@ -30,9 +31,7 @@ export function CustomersPage() {
   const selectedStats = selected ? stats.get(selected.id) : undefined;
   const name = (c: Customer) => <Button variant="link" className="h-auto max-w-full p-0 text-left" onClick={() => setFilters({ customer: c.id })}><span className="truncate">{c.name}</span></Button>;
   const exportExcel = async () => {
-    if (!filtered.length) { toast.error("No customers to export."); return; }
-    await exportToExcel("incarnation-customers", [{ name: "Customers", rows: filtered.map((c) => ({ Name: c.name, Company: c.company ?? "", Email: c.email, Phone: c.phone, City: c.address.city, Orders: stats.get(c.id)?.orders ?? 0, "Lifetime value (INR)": stats.get(c.id)?.spent ?? 0, Status: c.status })) }]);
-    toast.success("Customers exported.");
+    return exportToExcel("incarnation-customers", [{ name: "Customers", rows: filtered.map((c) => ({ Name: c.name, Company: c.company ?? "", Email: c.email, Phone: c.phone, City: c.address.city, "Total orders": stats.get(c.id)?.orders ?? 0, "Lifetime value (INR)": stats.get(c.id)?.spent ?? 0, Status: c.status })) }]);
   };
   const columns: Column<Customer>[] = [
     { id: "name", header: "Customer", sortValue: (c) => c.name, cell: (c) => <div className="flex items-center gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-xs font-semibold">{initials(c.name)}</span><div>{name(c)}<p className="text-xs text-muted-foreground">{c.company ?? c.id}</p></div></div> },
@@ -44,7 +43,7 @@ export function CustomersPage() {
     { id: "status", header: "Status", cell: (c) => <ActiveBadge status={c.status} /> },
   ];
   return <div className="space-y-6">
-    <PageHeader eyebrow="Sales" title="Customers" actions={<Button variant="outline" onClick={() => void exportExcel()}><Download /> Export Excel</Button>} />
+    <PageHeader eyebrow="Sales" title="Customers" actions={<ExportButton action={exportExcel} disabled={!filtered.length} />} />
     <FilterBar search={<SearchInput label="Search customers" value={filters.q ?? ""} onChange={(q) => setFilters({ q })} placeholder="Search name, email, phone or company…" />} onReset={reset} activeCount={filters.status && filters.status !== "all" ? 1 : 0}>
       <FilterField label="Status"><SimpleSelect ariaLabel="Customer status" value={filters.status ?? "all"} onChange={(status) => setFilters({ status })} options={[{ value: "all", label: "All customers" }, { value: "active", label: "Active" }, { value: "inactive", label: "Inactive" }]} /></FilterField>
     </FilterBar>

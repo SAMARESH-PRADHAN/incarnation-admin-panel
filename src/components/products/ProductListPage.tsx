@@ -28,6 +28,7 @@ import { useSimulatedLoading } from "@/hooks/use-simulated-loading";
 import { categoryName, subcategoryName } from "@/config/categories";
 import { formatDate, formatINR } from "@/lib/format";
 import { exportToExcel } from "@/lib/export";
+import { ExportButton } from "@/components/common/ExportButton";
 import { endOfDay, startOfDay } from "date-fns";
 import { KIND_META, isStandard, productExportRow, serviceFor } from "./product-kind";
 import type { BaseProduct, ProductKind } from "@/types";
@@ -88,14 +89,9 @@ export function ProductListPage({ kind }: { kind: ProductKind }) {
   };
 
   const exportExcel = async () => {
-    if (!filtered.length) {
-      toast.error("Nothing to export with the current filters.");
-      return;
-    }
-    await exportToExcel(`incarnation-${kind === "standard" ? "products" : "exclusive-products"}-${formatDate(new Date()).replace(/ /g, "-")}`, [
+    return exportToExcel(`incarnation-${kind === "standard" ? "products" : "exclusive-products"}-${formatDate(new Date()).replace(/ /g, "-")}`, [
       { name: meta.plural, rows: filtered.map(productExportRow) },
     ]);
-    toast.success(`Exported ${filtered.length} ${filtered.length === 1 ? "product" : "products"} to Excel.`);
   };
 
   const columns: Column<BaseProduct>[] = [
@@ -169,7 +165,7 @@ export function ProductListPage({ kind }: { kind: ProductKind }) {
         }
         actions={
           <>
-            <Button variant="outline" onClick={() => void exportExcel()}><Download /> Download Excel</Button>
+            <ExportButton action={exportExcel} disabled={!filtered.length} label="Download Excel" />
             {addButton}
           </>
         }

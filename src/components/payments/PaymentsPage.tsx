@@ -17,6 +17,7 @@ import { PAYMENT_METHODS, PAYMENT_STATUSES, PAYMENT_STATUS_LABEL } from "@/confi
 import { matchesSalesDate } from "@/lib/sales-filters";
 import { formatDateTime, formatINR } from "@/lib/format";
 import { exportToExcel } from "@/lib/export";
+import { ExportButton } from "@/components/common/ExportButton";
 import type { Payment } from "@/types";
 
 export function PaymentsPage() {
@@ -30,9 +31,7 @@ export function PaymentsPage() {
   const filtered = payments.filter((p) => (!q || [p.reference, p.id, orderMap.get(p.orderId)?.orderNumber ?? "", customerMap.get(p.customerId)?.name ?? ""].some((v) => v.toLowerCase().includes(q))) && (!filters.status || filters.status === "all" || p.status === filters.status) && (!filters.method || filters.method === "all" || (filters.method === "Razorpay" ? p.reference.startsWith("pay_") : p.method === filters.method)) && matchesSalesDate(p.transactionDate, filters));
   const methodLabel = (p: Payment) => p.method === "Cash on Delivery" ? "COD" : p.method;
   const exportExcel = async () => {
-    if (!filtered.length) { toast.error("No payments to export."); return; }
-    await exportToExcel("incarnation-payments", [{ name: "Payments", rows: filtered.map((p) => ({ Reference: p.reference, Order: orderMap.get(p.orderId)?.orderNumber ?? p.orderId, Customer: customerMap.get(p.customerId)?.name ?? p.customerId, Method: p.method, Status: PAYMENT_STATUS_LABEL[p.status], Amount: p.amount, Paid: p.amountPaid, Date: formatDateTime(p.transactionDate) })) }]);
-    toast.success("Payments exported.");
+    return exportToExcel("incarnation-payments", [{ name: "Payments", rows: filtered.map((p) => ({ "Transaction ID": p.id, "Gateway reference ID": p.reference, Gateway: p.reference.startsWith("pay_") ? "Razorpay" : p.method === "Cash on Delivery" ? "COD" : "Not recorded", Order: orderMap.get(p.orderId)?.orderNumber ?? p.orderId, Customer: customerMap.get(p.customerId)?.name ?? p.customerId, Method: p.method, Status: PAYMENT_STATUS_LABEL[p.status], "Amount (₹)": p.amount, "Paid (₹)": p.amountPaid, Date: new Date(p.transactionDate) })) }]);
   };
   const columns: Column<Payment>[] = [
     { id: "reference", header: "Transaction", sortValue: (p) => p.reference, cell: (p) => <div><p className="font-mono text-xs">{p.reference}</p><p className="text-xs text-muted-foreground">{p.id}</p></div> },
@@ -46,7 +45,7 @@ export function PaymentsPage() {
   ];
   const count = Number(!!filters.status && filters.status !== "all") + Number(!!filters.method && filters.method !== "all") + Number(!!filters.from);
   return <div className="space-y-6">
-    <PageHeader eyebrow="Sales" title="Payments" actions={<Button variant="outline" onClick={() => void exportExcel()}><Download /> Export Excel</Button>} />
+    <PageHeader eyebrow="Sales" title="Payments" actions={<ExportButton action={exportExcel} disabled={!filtered.length} />} />
     <FilterBar search={<SearchInput label="Search payments" value={filters.q ?? ""} onChange={(q) => setFilters({ q })} placeholder="Search transaction, order or customer…" />} onReset={reset} activeCount={count}>
       <FilterField label="Status"><SimpleSelect ariaLabel="Payment status" value={filters.status ?? "all"} onChange={(status) => setFilters({ status })} options={[{ value: "all", label: "All statuses" }, ...PAYMENT_STATUSES.map((s) => ({ value: s, label: PAYMENT_STATUS_LABEL[s] }))]} /></FilterField>
       <FilterField label="Method"><SimpleSelect ariaLabel="Payment method" value={filters.method ?? "all"} onChange={(method) => setFilters({ method })} options={[{ value: "all", label: "All methods" }, { value: "Razorpay", label: "Razorpay" }, ...PAYMENT_METHODS.map((m) => ({ value: m, label: m === "Cash on Delivery" ? "COD" : m }))]} /></FilterField>

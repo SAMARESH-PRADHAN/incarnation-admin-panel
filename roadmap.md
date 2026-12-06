@@ -10,6 +10,6 @@
 - [x] Verify fulfilment rules, routes, saved updates, and mobile/tablet layouts
 
 ## Styled Excel downloads
-- [ ] Build shared on-demand Excel styling, formats, status colors, and formula summaries
-- [ ] Upgrade all catalogue and Sales downloads and multi-sheet reports
-- [ ] Verify downloaded workbooks, browser interactions, and regression tests
+- [x] Build shared on-demand Excel styling, formats, status colors, and formula summaries
+- [x] Upgrade all catalogue and Sales downloads and multi-sheet reports
+- [x] Verify downloaded workbooks, browser interactions, and regression tests

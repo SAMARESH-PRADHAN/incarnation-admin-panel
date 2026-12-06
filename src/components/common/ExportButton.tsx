@@ -11,7 +11,11 @@ export function ExportButton({ action, disabled = false, label = "Export Excel",
   const [ready, setReady] = useState<File | null>(null);
   const download = async () => {
     if (busy) return;
-    if (ready) { await deliverFile(ready); setReady(null); return; }
+    if (ready) {
+      try { await deliverFile(ready); setReady(null); toast.success("Spreadsheet downloaded"); }
+      catch { toast.error("Could not save spreadsheet. Please try again."); }
+      return;
+    }
     setBusy(true);
     const id = toast.loading("Exporting spreadsheet...");
     try {

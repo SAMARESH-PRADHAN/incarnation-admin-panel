@@ -19,6 +19,7 @@ import { ReviewService, CustomerService, ProductService, ExclusiveProductService
 import { ratingSummary } from "@/lib/analytics";
 import { formatDate } from "@/lib/format";
 import { exportToExcel } from "@/lib/export";
+import { ExportButton } from "@/components/common/ExportButton";
 import type { Review, ReviewStatus } from "@/types";
 
 export function ReviewsPage() {
@@ -38,8 +39,8 @@ export function ReviewsPage() {
     { id: "date", header: "Date", sortValue: (r) => r.createdAt, cell: (r) => formatDate(r.createdAt) },
     { id: "status", header: "Status", cell: (r) => <ReviewStatusBadge status={r.status} /> }, { id: "actions", header: "Actions", cell: actions },
   ];
-  const exportExcel = async () => { try { await exportToExcel("incarnation-reviews", [{ name: "Reviews", rows: filtered.map((r) => ({ Product: productMap.get(r.productId)?.name ?? r.productId, Customer: customerMap.get(r.customerId)?.name ?? r.customerId, Rating: r.rating, Title: r.title, Comment: r.comment, Status: r.status, Date: formatDate(r.createdAt) })) }]); toast.success("Reviews exported."); } catch { toast.error("Could not export reviews."); } };
-  return <div className="space-y-6"><PageHeader eyebrow="Sales" title="Reviews" actions={<Button variant="outline" disabled={!filtered.length} onClick={() => void exportExcel()}><Download /> Export Excel</Button>} />
+  const exportExcel = async () => exportToExcel("incarnation-reviews", [{ name: "Reviews", rows: filtered.map((r) => ({ Product: productMap.get(r.productId)?.name ?? r.productId, Customer: customerMap.get(r.customerId)?.name ?? r.customerId, Rating: r.rating, Title: r.title, Comment: r.comment, Status: r.status, Date: new Date(r.createdAt) })) }]);
+  return <div className="space-y-6"><PageHeader eyebrow="Sales" title="Reviews" actions={<ExportButton action={exportExcel} disabled={!filtered.length} />} />
     <div className="grid gap-4 sm:grid-cols-3"><StatCard label="Average rating" value={`${summary.avg.toFixed(1)} / 5`} icon={Star} hint={`${summary.total} reviews`} /><StatCard label="Awaiting approval" value={reviews.filter((r) => r.status === "pending").length} icon={Eye} /><StatCard label="Approved reviews" value={reviews.filter((r) => r.status === "approved").length} icon={Check} /></div>
     <FilterBar search={<SearchInput label="Search reviews" value={q} onChange={setQ} placeholder="Search product, customer or review…" />} activeCount={Number(status !== "all") + Number(rating !== "all") + Number(product !== "all")} onReset={() => { setQ(""); setStatus("all"); setRating("all"); setProduct("all"); }}>
       <FilterField label="Status"><SimpleSelect ariaLabel="Review status" value={status} onChange={setStatus} options={["all", "pending", "approved", "hidden"].map((v) => ({ value: v, label: v === "all" ? "All statuses" : v.charAt(0).toUpperCase() + v.slice(1) }))} /></FilterField>

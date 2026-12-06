@@ -1,7 +1,6 @@
 import { useState } from "react";
-import { Download, FileSpreadsheet, IndianRupee, ShoppingBag, Users, BadgePercent } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { IndianRupee, ShoppingBag, Users, BadgePercent } from "lucide-react";
+import { ExportButton } from "@/components/common/ExportButton";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PageHeader } from "@/components/common/PageHeader";
 import { StatCard } from "@/components/common/StatCard";
@@ -15,30 +14,43 @@ import { OrderService, PaymentService, CustomerService, ReviewService } from "@/
 import { computeDashboardKpis, ordersInRange, salesSeries, categorySales, subcategorySales, productPerformance, statusBreakdown, customerReport, customerStats, paymentSummary, ratingSummary } from "@/lib/analytics";
 import { resolvePeriod, inRange } from "@/lib/date-range";
 import { formatINR, formatNumber, formatDateTime } from "@/lib/format";
-import { exportToExcel, exportToCsv, type Row } from "@/lib/export";
+import { exportToExcel, type ExcelSheet } from "@/lib/export";
 
 const REPORT_TABS = ["Sales", "Products", "Categories", "Customers", "Payments", "Discounts", "Reviews"];
 export function ReportsPage() {
   const orders = useCollection(OrderService); const payments = useCollection(PaymentService); const customers = useCollection(CustomerService); const reviews = useCollection(ReviewService);
-  const [period, setPeriod] = useState<PeriodValue>({ preset: "this_month", custom: {} }); const [tab, setTab] = useState("Sales"); const [busy, setBusy] = useState(false);
+  const [period, setPeriod] = useState<PeriodValue>({ preset: "this_month", custom: {} }); const [tab, setTab] = useState("Sales");
   const range = resolvePeriod(period.preset, period.custom); const os = ordersInRange(orders, range); const ps = payments.filter((p) => inRange(p.transactionDate, range)); const rs = reviews.filter((r) => inRange(r.createdAt, range));
   const kpis = computeDashboardKpis(orders, payments, range); const series = salesSeries(orders, range); const products = productPerformance(os); const categories = categorySales(os); const subcategories = subcategorySales(os); const cr = customerReport(customers, orders, range); const rating = ratingSummary(rs);
   const customerRows = customers.map((c) => ({ id: c.id, name: c.name, company: c.company ?? "", ...customerStats(c.id, os) })).filter((c) => c.orders > 0).sort((a, b) => b.spent - a.spent);
   const discounts = os.filter((o) => o.status !== "cancelled" && (o.pricing.quantityDiscount > 0 || o.pricing.couponDiscount > 0));
   const couponRows = [...new Set(discounts.map((o) => o.pricing.couponCode).filter((c): c is string => !!c))].map((code) => { const used = discounts.filter((o) => o.pricing.couponCode === code); return { code, orders: used.length, discount: used.reduce((s, o) => s + o.pricing.couponDiscount, 0), revenue: used.reduce((s, o) => s + o.pricing.total, 0) }; });
-  const sheets: { name: string; rows: Row[] }[] = [
-    { name: "Sales", rows: os.map((o) => ({ Order: o.orderNumber, Date: formatDateTime(o.createdAt), Customer: o.customerName, Product: o.productName, Quantity: o.quantity, TotalINR: o.pricing.total, Status: o.status, GSTINR: o.pricing.gst })) },
-    { name: "Products", rows: products.map((p) => ({ Code: p.code, Product: p.name, Category: p.category, Orders: p.orders, Units: p.units, RevenueINR: p.revenue, AveragePriceINR: p.avgPrice })) },
-    { name: "Categories", rows: categories.map((c) => ({ Category: c.name, Orders: c.orders, Units: c.units, RevenueINR: c.revenue, SharePercent: c.share })) },
-    { name: "Customers", rows: customerRows.map((c) => ({ Customer: c.name, Company: c.company, Orders: c.orders, SpendINR: c.spent, AverageOrderINR: c.aov })) },
-    { name: "Payments", rows: ps.map((p) => ({ Reference: p.reference, Method: p.method, Status: p.status, AmountINR: p.amount, PaidINR: p.amountPaid, Date: formatDateTime(p.transactionDate) })) },
-    { name: "Discounts", rows: discounts.map((o) => ({ Order: o.orderNumber, QuantityDiscountINR: o.pricing.quantityDiscount, Coupon: o.pricing.couponCode ?? "", CouponDiscountINR: o.pricing.couponDiscount, RevenueINR: o.pricing.total })) },
-    { name: "Reviews", rows: rs.map((r) => ({ ProductID: r.productId, Rating: r.rating, Title: r.title, Status: r.status, Date: formatDateTime(r.createdAt) })) },
-    { name: "Subcategories", rows: subcategories.map((s) => ({ Subcategory: s.name, Orders: s.orders, Units: s.units, RevenueINR: s.revenue })) },
+  const context = `${range.start.getFullYear() < 2001 ? "All time" : range.start.toLocaleDateString("en-IN")} – ${range.end.toLocaleDateString("en-IN")}`;
+  const sheets: ExcelSheet[] = [
+    { name: "Executive Summary", columns: [{ key: "Metric" }, { key: "Amount (₹)", summary: "none" }, { key: "Count", summary: "none" }], rows: [
+      { Metric: "Sales revenue", "Amount (₹)": kpis.sales.value },
+      { Metric: "Average order value", "Amount (₹)": kpis.aov.value },
+      { Metric: "Payments received", "Amount (₹)": kpis.completed.value },
+      { Metric: "Pending payments", "Amount (₹)": kpis.pending.value },
+      { Metric: "Discounts given", "Amount (₹)": kpis.discounts.value },
+      { Metric: "Total orders", Count: kpis.orders.value },
+      { Metric: "Units sold", Count: kpis.units.value },
+      { Metric: "Active buyers", Count: cr.activeBuyers },
+    ] },
+    { name: "Sales", rows: os.map((o) => ({ Order: o.orderNumber, Date: new Date(o.createdAt), Customer: o.customerName, Product: o.productName, Quantity: o.quantity, "Total (₹)": o.pricing.total, Status: o.status, "GST (₹)": o.pricing.gst })) },
+    { name: "Revenue", rows: series.map((s) => ({ Period: s.key, "Revenue (₹)": s.revenue, Orders: s.orders })) },
+    { name: "Order Volume", rows: statusBreakdown(os).map((s) => ({ Status: s.label, Orders: s.count })) },
+    { name: "Products", rows: products.map((p) => ({ SKU: p.code, Product: p.name, Category: p.category, Orders: p.orders, Units: p.units, "Revenue (₹)": p.revenue, "Average price (₹)": p.avgPrice })) },
+    { name: "Categories", rows: categories.map((c) => ({ Category: c.name, Orders: c.orders, Units: c.units, "Revenue (₹)": c.revenue, "Share (%)": c.share })) },
+    { name: "Customers", rows: customerRows.map((c) => ({ Customer: c.name, Company: c.company, Orders: c.orders, "Spend (₹)": c.spent, "Average order (₹)": c.aov })) },
+    { name: "Payments", rows: ps.map((p) => ({ "Transaction ID": p.id, "Gateway reference ID": p.reference, Method: p.method, Status: p.status, "Amount (₹)": p.amount, "Paid (₹)": p.amountPaid, Date: new Date(p.transactionDate) })) },
+    { name: "Discounts", rows: discounts.map((o) => ({ Order: o.orderNumber, "Quantity discount (₹)": o.pricing.quantityDiscount, Coupon: o.pricing.couponCode ?? "", "Coupon discount (₹)": o.pricing.couponDiscount, "Revenue (₹)": o.pricing.total })) },
+    { name: "Reviews", rows: rs.map((r) => ({ "Product ID": r.productId, Rating: r.rating, Title: r.title, Status: r.status, Date: new Date(r.createdAt) })) },
+    { name: "Subcategories", rows: subcategories.map((s) => ({ Subcategory: s.name, Orders: s.orders, Units: s.units, "Revenue (₹)": s.revenue })) },
   ];
-  const download = async (excel: boolean) => { setBusy(true); try { if (excel) await exportToExcel("incarnation-reports", sheets); else { const sheet = sheets.find((s) => s.name === tab); exportToCsv(`incarnation-${tab.toLowerCase()}-report`, sheet?.rows ?? []); } toast.success("Report downloaded."); } catch { toast.error("Could not download report."); } finally { setBusy(false); } };
+  const download = (all: boolean) => exportToExcel(all ? "incarnation-reports" : `incarnation-${tab.toLowerCase()}-report`, (all ? sheets : sheets.filter((s) => s.name === tab)).map((sheet) => ({ ...sheet, context })));
   const empty = <EmptyState title="No activity in this period" />;
-  return <div className="space-y-6"><PageHeader eyebrow="Overview" title="Reports" actions={<><Button variant="outline" disabled={busy || !sheets.find((s) => s.name === tab)?.rows.length} onClick={() => void download(false)}><Download /> Export CSV</Button><Button disabled={busy} onClick={() => void download(true)}><FileSpreadsheet /> {busy ? "Exporting…" : "Export Excel"}</Button></>} />
+  return <div className="space-y-6"><PageHeader eyebrow="Overview" title="Reports" actions={<><ExportButton disabled={!sheets.find((s) => s.name === tab)?.rows.length} action={() => download(false)} label="Export current sheet" /><ExportButton action={() => download(true)} primary /></>} />
     <PeriodSelect value={period} onChange={setPeriod} presets={["today", "yesterday", "this_week", "last_week", "this_month", "last_month", "last_30", "last_90", "all", "custom"]} />
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><StatCard label="Sales revenue" icon={IndianRupee} value={formatINR(kpis.sales.value)} change={kpis.sales.change} /><StatCard label="Orders" icon={ShoppingBag} value={formatNumber(kpis.orders.value)} change={kpis.orders.change} /><StatCard label="Active buyers" icon={Users} value={cr.activeBuyers} /><StatCard label="Discounts given" icon={BadgePercent} value={formatINR(kpis.discounts.value)} change={kpis.discounts.change} /></div>
     <Tabs value={tab} onValueChange={setTab}><TabsList className="mb-5 h-auto w-full justify-start overflow-x-auto">{REPORT_TABS.map((name) => <TabsTrigger key={name} value={name}>{name}</TabsTrigger>)}</TabsList>

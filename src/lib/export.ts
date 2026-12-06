@@ -16,13 +16,14 @@ const normalize = (value: string) => value.replace(/_/g, " ").trim().toLowerCase
 function statusColors(value: string) {
   const s = normalize(value);
   if (["delivered", "paid", "active", "approved"].includes(s)) return THEME.green;
-  if (["placed", "confirmed", "packed", "pending", "in progress", "partially paid", "scheduled"].includes(s)) return THEME.amber;
+  if (["placed", "order placed", "confirmed", "packed", "pending", "in progress", "partially paid", "scheduled"].includes(s)) return THEME.amber;
   if (["shipped", "out for delivery"].includes(s)) return THEME.blue;
   if (["failed", "overdue", "expired", "inactive", "rejected", "hidden", "exhausted", "cancelled", "refunded"].includes(s)) return THEME.red;
   return undefined;
 }
 
 function defaultFormat(key: string) {
+  if (/%|percent|share/i.test(key)) return '0.0"%"';
   if (/₹|INR|amount|paid|price|revenue|spend|value|gst|discount/i.test(key) && !/type|percent|status/i.test(key)) return MONEY;
   if (/rating|average/i.test(key)) return "0.0";
   if (/percent|share/i.test(key)) return '0.0"%"';
@@ -31,7 +32,7 @@ function defaultFormat(key: string) {
 
 function defaultSummary(key: string): ExcelColumn["summary"] {
   if (/average|rating/i.test(key)) return "average";
-  if (/price|percent|share|limit|minimum|maximum|cap|gsm|discount value/i.test(key)) return "none";
+  if (/price|%|percent|share|limit|minimum|maximum|cap|gsm|discount value/i.test(key)) return "none";
   return /₹|INR|amount|paid|revenue|spend|value|orders|units|quantity|usage|transactions|count|gst|discount/i.test(key) ? "sum" : "none";
 }
 
@@ -49,7 +50,7 @@ export async function buildExcelWorkbook(sheets: ExcelSheet[]) {
     while (usedNames.has(name.toLowerCase())) { const end = ` (${suffix++})`; name = base.slice(0, 31 - end.length) + end; }
     usedNames.add(name.toLowerCase());
     const ws = workbook.addWorksheet(name);
-    const columns = source.columns ?? [...new Set(source.rows.flatMap((r) => Object.keys(r)))].map((key) => ({ key }));
+    const columns: ExcelColumn[] = source.columns ?? [...new Set(source.rows.flatMap((r) => Object.keys(r)))].map((key) => ({ key }));
     const count = Math.max(1, columns.length);
     ws.mergeCells(1, 1, 1, count);
     ws.getCell(1, 1).value = `INCARNATION · ${source.name}`;

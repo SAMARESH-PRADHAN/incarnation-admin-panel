@@ -31,6 +31,7 @@ import { ORDER_STATUSES, ORDER_STATUS_LABEL, PAYMENT_STATUSES, PAYMENT_STATUS_LA
 import { OrderService, PaymentService } from "@/services";
 import { formatDate, formatDateTime, formatINR } from "@/lib/format";
 import { exportToExcel } from "@/lib/export";
+import { ExportButton } from "@/components/common/ExportButton";
 import { downloadInvoice } from "@/lib/invoice";
 import type { Order, OrderStatus } from "@/types";
 
@@ -61,18 +62,14 @@ export function OrdersListPage() {
   const view = (o: Order) => navigate({ to: "/admin/orders/$id", params: { id: o.id } });
 
   const exportExcel = async () => {
-    if (!filtered.length) {
-      toast.error("Nothing to export with the current filters.");
-      return;
-    }
-    await exportToExcel(`incarnation-orders-${formatDate(new Date()).replace(/ /g, "-")}`, [
+    return exportToExcel(`incarnation-orders-${formatDate(new Date()).replace(/ /g, "-")}`, [
       {
         name: "Orders",
         rows: filtered.map((o) => {
           const p = payById.get(o.paymentId);
           return {
             "Order No.": o.orderNumber,
-            Date: formatDateTime(o.createdAt),
+            Date: new Date(o.createdAt),
             Customer: o.customerName,
             Email: o.customerEmail,
             Phone: o.customerPhone,
@@ -92,7 +89,6 @@ export function OrdersListPage() {
         }),
       },
     ]);
-    toast.success(`Exported ${filtered.length} orders to Excel.`);
   };
 
   const invoice = async (o: Order) => {
@@ -177,9 +173,7 @@ export function OrdersListPage() {
         title="Orders"
         description="Every order with its customization, pricing and fulfilment status."
         actions={
-          <Button variant="outline" onClick={() => void exportExcel()}>
-            <Download /> Export Excel
-          </Button>
+          <ExportButton action={exportExcel} disabled={!filtered.length} />
         }
       />
       <FilterBar
