@@ -33,7 +33,7 @@ const OVERVIEW_FIELDS: { key: keyof ProductOverview; label: string; placeholder:
 
 const EMPTY_OVERVIEW: ProductOverview = { fabric: "", fit: "", gsm: "", pattern: "", closure: "", occasion: "", origin: "India", colors: "" };
 
-export function ProductForm({ kind, product }: { kind: ProductKind; product?: BaseProduct | undefined }) {
+export function ProductForm({ kind, product, isCopy = false }: { kind: ProductKind; product?: BaseProduct | undefined; isCopy?: boolean }) {
   const navigate = useNavigate();
   const withCategory = kind === "standard";
   const meta = KIND_META[kind];
@@ -42,14 +42,14 @@ export function ProductForm({ kind, product }: { kind: ProductKind; product?: Ba
   const std = product && isStandard(product) ? product : undefined;
 
   const [values, setValues] = useState<ProductFormValues>({
-    code: product?.code ?? "",
+      code: isCopy ? "" : (product?.code ?? ""),
     name: product?.name ?? "",
     description: product?.description ?? "",
     categoryId: std?.categoryId ?? "",
     subcategoryId: std?.subcategoryId ?? "",
-    originalPrice: product ? String(product.originalPrice) : "",
+       originalPrice: product ? String((product as { mrp?: number }).mrp ?? product.originalPrice ?? product.price) : "",
     price: product ? String(product.price) : "",
-    finalPrice: product ? String(product.finalPrice) : "",
+    finalPrice: product ? String(product.finalPrice ?? product.price) : "",
     stock: product ? String((product as { stock?: number }).stock ?? 100) : "100",
     status: product?.status ?? "active",
     images: product?.images ?? [],
@@ -98,7 +98,8 @@ export function ProductForm({ kind, product }: { kind: ProductKind; product?: Ba
       categoryId: withCategory ? values.categoryId : null,
       subcategoryId: withCategory ? values.subcategoryId : null,
       description: values.description.trim(),
-      price: Number(values.finalPrice || values.price),
+            mrp: Number(values.originalPrice),
+      price: Number(values.finalPrice),
       stock: Math.max(0, Math.floor(Number(values.stock) || 0)),
       active: values.status === "active",
       overview: overviewArr,
@@ -109,7 +110,7 @@ export function ProductForm({ kind, product }: { kind: ProductKind; product?: Ba
 
     try {
       let savedId = product?.id ?? "";
-      if (product) {
+         if (product && !isCopy) {
         const res = await updateMutation.mutateAsync(payload);
         savedId = res.item.id;
         toast.success(`${meta.singular} updated successfully.`);
@@ -217,9 +218,9 @@ export function ProductForm({ kind, product }: { kind: ProductKind; product?: Ba
             <Field label="Original Price (MRP)" htmlFor="pf-originalPrice" required error={err("originalPrice")} hint="Shown struck-through on the storefront">
               <PriceInput id="pf-originalPrice" value={values.originalPrice} onChange={(v) => set("originalPrice", v)} invalid={!!err("originalPrice")} />
             </Field>
-            <Field label="Price" htmlFor="pf-price" required error={err("price")} hint="Regular selling price before offers">
+            {/* <Field label="Price" htmlFor="pf-price" required error={err("price")} hint="Regular selling price before offers">
               <PriceInput id="pf-price" value={values.price} onChange={(v) => set("price", v)} invalid={!!err("price")} />
-            </Field>
+            </Field> */}
             <Field label="Final Price" htmlFor="pf-finalPrice" required error={err("finalPrice")} hint="What the customer pays for 1 piece (before bulk tiers & print)">
               <PriceInput id="pf-finalPrice" value={values.finalPrice} onChange={(v) => set("finalPrice", v)} invalid={!!err("finalPrice")} />
             </Field>
@@ -260,7 +261,7 @@ export function ProductForm({ kind, product }: { kind: ProductKind; product?: Ba
       <div className="sticky bottom-0 z-20 -mx-4 flex items-center justify-end gap-2 border-t bg-background/90 px-4 py-3 backdrop-blur md:-mx-6 md:px-6 lg:-mx-8 lg:px-8">
         <Button type="button" variant="outline" onClick={cancel}>Cancel</Button>
         <Button type="submit">
-          <Save /> {product ? "Save changes" : `Add ${meta.singular}`}
+              <Save /> {product && !isCopy ? "Save changes" : `Add ${meta.singular}`}
         </Button>
       </div>
     </form>

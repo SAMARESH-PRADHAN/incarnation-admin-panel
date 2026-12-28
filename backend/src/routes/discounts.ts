@@ -7,13 +7,17 @@ import { getCached, invalidateCache, setCached } from "../lib/cache.js";
 import { requireAuth } from "../middleware/auth.js";
 
 const tierSchema = z.object({
+  id: z.string().min(1),
   minQty: z.number().int().positive(),
-  discountPercent: z.number().min(0).max(100),
+  maxQty: z.number().int().positive().nullable(),
+  pricePerPc: z.number().nonnegative(),
+  active: z.boolean(),
 });
 
 const upsertSchema = z.object({
   categoryId: z.string().min(1),
   subcategoryId: z.string().min(1),
+  active: z.boolean().default(true),
   tiers: z.array(tierSchema),
 });
 
@@ -74,10 +78,10 @@ discountsRouter.put("/", async (req, res, next) => {
       )
       .limit(1);
 
-    const [saved] = existing
+      const [saved] = existing
       ? await db
           .update(discountConfigs)
-          .set({ tiers: body.tiers, updatedAt: now })
+          .set({ active: body.active, tiers: body.tiers, updatedAt: now })
           .where(eq(discountConfigs.id, existing.id))
           .returning()
       : await db
@@ -85,6 +89,7 @@ discountsRouter.put("/", async (req, res, next) => {
           .values({
             categoryId: body.categoryId,
             subcategoryId: body.subcategoryId,
+            active: body.active,
             tiers: body.tiers,
           })
           .returning();

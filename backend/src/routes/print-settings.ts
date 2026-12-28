@@ -6,11 +6,20 @@ import { getDb } from "../db/index.js";
 import { getCached, invalidateCache, setCached } from "../lib/cache.js";
 import { requireAuth } from "../middleware/auth.js";
 
-const printTypeSchema = z.object({
+const printOptionSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
-  enabled: z.boolean(),
-  pricePerPiece: z.number().nonnegative(),
+  size: z.string().optional(),
+  pricePerPc: z.number().nonnegative(),
+  active: z.boolean(),
+});
+
+const printTypeSchema = z.object({
+  id: z.string().min(1),
+  key: z.string().min(1),
+  name: z.string().min(1),
+  active: z.boolean(),
+  options: z.array(printOptionSchema),
 });
 
 const upsertSchema = z.object({

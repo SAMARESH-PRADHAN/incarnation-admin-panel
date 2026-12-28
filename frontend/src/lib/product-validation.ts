@@ -10,6 +10,7 @@ export interface ProductFormValues {
   originalPrice: string;
   price: string;
   finalPrice: string;
+  stock?: string;
   status: "active" | "inactive";
   images: string[];
 }
@@ -33,15 +34,12 @@ export function validateProduct(values: ProductFormValues, opts: { withCategory:
     if (!values.subcategoryId) e.subcategoryId = "Subcategory is required.";
     else if (values.categoryId && !isValidSubcategory(values.categoryId, values.subcategoryId)) e.subcategoryId = "Subcategory does not belong to the selected category.";
   }
-  const op = num(values.originalPrice);
-  const p = num(values.price);
+   const op = num(values.originalPrice);
   const fp = num(values.finalPrice);
   if (op === null || op <= 0) e.originalPrice = "Enter a valid original price greater than 0.";
-  if (p === null || p < 0) e.price = "Price must be a valid amount.";
-  else if (op !== null && p > op) e.price = "Price cannot be higher than the original price.";
   if (fp === null) e.finalPrice = "Final price must be a valid amount.";
   else if (fp < 0) e.finalPrice = "Final price cannot be negative.";
-  else if (p !== null && fp > p) e.finalPrice = "Final price cannot be higher than the price.";
+  else if (op !== null && fp > op) e.finalPrice = "Final price cannot be higher than the original price.";
   if (values.images.length > MAX_IMAGES) e.images = `Product image maximum is ${MAX_IMAGES}.`;
   return e;
 }

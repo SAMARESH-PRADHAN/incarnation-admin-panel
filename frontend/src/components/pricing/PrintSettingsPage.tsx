@@ -57,10 +57,10 @@ function PrintEditor({ initial, exists, onPairChange }: { initial: PrintSetting;
   const save = async () => {
     const issues = validatePrintSetting(draft); setErrors(issues); if (issues.length) return;
     try {
-      await saveMutation.mutateAsync({
+            await saveMutation.mutateAsync({
         categoryId: draft.categoryId,
         subcategoryId: draft.subcategoryId,
-        printTypes: draft.printTypes as unknown as { id: string; name: string; enabled: boolean; pricePerPiece: number }[],
+        printTypes: draft.printTypes,
       });
       setDirty(false);
       toast.success("Print settings saved.");

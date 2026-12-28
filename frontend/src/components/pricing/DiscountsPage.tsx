@@ -45,10 +45,11 @@ function DiscountEditor({ initial, exists, base, onPairChange }: { initial: Disc
   const save = async () => {
     const issues = validateTiers(draft.tiers).map((i) => i.message); setErrors(issues); if (issues.length) return;
     try {
-      await saveMutation.mutateAsync({
+            await saveMutation.mutateAsync({
         categoryId: draft.categoryId,
         subcategoryId: draft.subcategoryId,
-        tiers: draft.tiers as unknown as { minQty: number; discountPercent: number }[],
+        active: draft.active,
+        tiers: draft.tiers,
       });
       setDirty(false);
       toast.success("Quantity discounts saved.");

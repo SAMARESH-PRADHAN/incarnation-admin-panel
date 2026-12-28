@@ -112,10 +112,10 @@ export function ProductDetail({ kind, id }: { kind: ProductKind; id: string }) {
               </div>
               <ActiveBadge status={product.status} />
             </div>
-            <dl className="mt-5 grid grid-cols-3 divide-x rounded-xl border text-center">
+            <dl className="mt-5 grid grid-cols-2 divide-x rounded-xl border text-center">
               {[
                 ["Original Price", formatINR(product.originalPrice)],
-                ["Price", formatINR(product.price)],
+                // ["Price", formatINR(product.price)],
                 ["Final Price", formatINR(product.finalPrice)],
               ].map(([k, v]) => (
                 <div key={k} className="p-3">

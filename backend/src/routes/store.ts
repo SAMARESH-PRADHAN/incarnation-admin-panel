@@ -82,47 +82,109 @@ function publicImageUrl(key: string): string {
   const base = env.AWS_ENDPOINT_URL_S3.replace(/\/+$/, "");
   return `${base}/${env.S3_BUCKET_PRODUCT_IMAGES}/${key}`;
 }
-
 interface DiscountTier {
+  id?: string;
   minQty: number;
-  discountPercent: number;
+  maxQty?: number | null;
+  pricePerPc?: number;
+  discountPercent?: number;
+  active?: boolean;
 }
 
-interface PrintType {
+interface StoredDiscountConfig {
+  active: boolean;
+  tiers: DiscountTier[];
+}
+
+interface PrintOptionItem {
   id: string;
   name: string;
-  enabled: boolean;
-  pricePerPiece: number;
+  size?: string;
+  pricePerPc: number;
+  active: boolean;
 }
 
-function buildBulkPricing(basePrice: number, tiers: DiscountTier[]) {
-  const sorted = [...tiers].sort((a, b) => a.minQty - b.minQty);
+interface PrintTypeConfig {
+  id: string;
+  key?: string;
+  name: string;
+  active?: boolean;
+  enabled?: boolean;
+  pricePerPiece?: number;
+  options?: PrintOptionItem[];
+}
+
+interface StorePrintOption {
+  id: string;
+  group: string;
+  label: string;
+  unitPrice: number;
+}
+
+function flattenPrintOptions(raw: PrintTypeConfig[]): StorePrintOption[] {
+  const result: StorePrintOption[] = [];
+  for (const pt of raw) {
+    if (Array.isArray(pt.options)) {
+      if (pt.active === false) continue;
+      if (pt.key === "none") {
+        result.push({ id: "none", group: "No Print", label: pt.name || "No Print", unitPrice: 0 });
+        continue;
+      }
+      for (const opt of pt.options) {
+        if (!opt.active) continue;
+        result.push({
+          id: opt.id,
+          group: pt.name,
+          label: opt.size ? `${opt.name} (${opt.size})` : opt.name,
+          unitPrice: Number(opt.pricePerPc),
+        });
+      }
+    } else if (pt.enabled) {
+      result.push({
+        id: pt.id,
+        group: pt.name,
+        label: pt.name,
+        unitPrice: Number(pt.pricePerPiece ?? 0),
+      });
+    }
+  }
+  return result;
+}
+
+function buildBulkPricing(basePrice: number, config?: StoredDiscountConfig) {
+  if (!config || !config.active) {
+    return [{ minQty: 1, price: basePrice }];
+  }
+  const sorted = [...config.tiers]
+    .filter((t) => t.active !== false)
+    .sort((a, b) => a.minQty - b.minQty);
   if (sorted.length === 0) {
     return [{ minQty: 1, price: basePrice }];
   }
   const hasOne = sorted.some((t) => t.minQty <= 1);
   const result = hasOne ? [] : [{ minQty: 1, price: basePrice }];
   for (const t of sorted) {
-    result.push({
-      minQty: t.minQty,
-      price: Math.round(basePrice * (1 - t.discountPercent / 100)),
-    });
+    const tierPrice =
+      typeof t.pricePerPc === "number"
+        ? Math.min(Number(t.pricePerPc), basePrice)
+        : Math.round(basePrice * (1 - (t.discountPercent ?? 0) / 100));
+    result.push({ minQty: t.minQty, price: tierPrice });
   }
   return result;
 }
 
 function formatProduct(
   row: typeof products.$inferSelect,
-  discountMap: Map<string, DiscountTier[]>,
-  printMap: Map<string, PrintType[]>,
+  discountMap: Map<string, StoredDiscountConfig>,
+  printMap: Map<string, StorePrintOption[]>,
   ratingMap: Map<string, { avg: number; count: number }>,
 ) {
   const price = Number(row.price);
   const mrp = row.mrp ? Number(row.mrp) : price;
   const discountPercent = mrp > price ? Math.round(((mrp - price) / mrp) * 100) : 0;
   const pairKey = `${row.categoryId ?? ""}::${row.subcategoryId ?? ""}`;
-  const tiers = discountMap.get(pairKey) ?? [];
-  const printTypes = (printMap.get(pairKey) ?? []).filter((pt) => pt.enabled);
+  const discountConfig = discountMap.get(pairKey);
+  const printOptions = printMap.get(pairKey) ?? [];
   const ratingInfo = ratingMap.get(String(row.id)) ?? { avg: 0, count: 0 };
 
   return {
@@ -146,8 +208,8 @@ function formatProduct(
     overview: row.overview,
     washCare: row.washCare ?? [],
     designGuidelines: row.designGuidelines ?? [],
-    bulkPricing: buildBulkPricing(price, tiers),
-    printOptions: printTypes,
+    bulkPricing: buildBulkPricing(price, discountConfig),
+    printOptions,
     isNew: row.isNew,
     isBestSeller: row.isBestSeller,
     isExclusive: row.kind === "exclusive",
@@ -171,14 +233,15 @@ storeRouter.get("/config", async (_req, res, next) => {
         freeDeliveryThreshold: settingsRow ? Number(settingsRow.freeDeliveryThreshold) : 999,
         lowStockAlert: settingsRow?.lowStockAlert ?? 25,
       },
-      printSettings: allPrint.map((p) => ({
+            printSettings: allPrint.map((p) => ({
         categoryId: p.categoryId,
         subcategoryId: p.subcategoryId,
-        printTypes: ((p.printTypes as PrintType[]) ?? []).filter((pt) => pt.enabled),
+        printTypes: flattenPrintOptions((p.printTypes as PrintTypeConfig[]) ?? []),
       })),
       discountConfigs: allDiscounts.map((d) => ({
         categoryId: d.categoryId,
         subcategoryId: d.subcategoryId,
+        active: d.active,
         tiers: (d.tiers as DiscountTier[]) ?? [],
       })),
     });
@@ -249,14 +312,20 @@ storeRouter.get("/products", async (req, res, next) => {
         .orderBy(desc(products.createdAt)),
     ]);
 
-    const discountMap = new Map<string, DiscountTier[]>();
+       const discountMap = new Map<string, StoredDiscountConfig>();
     for (const d of allDiscounts) {
-      discountMap.set(`${d.categoryId}::${d.subcategoryId}`, (d.tiers as DiscountTier[]) ?? []);
+      discountMap.set(`${d.categoryId}::${d.subcategoryId}`, {
+        active: d.active,
+        tiers: (d.tiers as DiscountTier[]) ?? [],
+      });
     }
 
-    const printMap = new Map<string, PrintType[]>();
+    const printMap = new Map<string, StorePrintOption[]>();
     for (const p of allPrint) {
-      printMap.set(`${p.categoryId}::${p.subcategoryId}`, (p.printTypes as PrintType[]) ?? []);
+      printMap.set(
+        `${p.categoryId}::${p.subcategoryId}`,
+        flattenPrintOptions((p.printTypes as PrintTypeConfig[]) ?? []),
+      );
     }
 
     const ratingMap = new Map<string, { avg: number; count: number }>();
@@ -322,13 +391,20 @@ storeRouter.get("/products/:slug", async (req, res, next) => {
         .groupBy(reviews.productId),
     ]);
 
-    const discountMap = new Map<string, DiscountTier[]>();
+       const discountMap = new Map<string, StoredDiscountConfig>();
     for (const d of allDiscounts) {
-      discountMap.set(`${d.categoryId}::${d.subcategoryId}`, (d.tiers as DiscountTier[]) ?? []);
+      discountMap.set(`${d.categoryId}::${d.subcategoryId}`, {
+        active: d.active,
+        tiers: (d.tiers as DiscountTier[]) ?? [],
+      });
     }
-    const printMap = new Map<string, PrintType[]>();
+
+    const printMap = new Map<string, StorePrintOption[]>();
     for (const p of allPrint) {
-      printMap.set(`${p.categoryId}::${p.subcategoryId}`, (p.printTypes as PrintType[]) ?? []);
+      printMap.set(
+        `${p.categoryId}::${p.subcategoryId}`,
+        flattenPrintOptions((p.printTypes as PrintTypeConfig[]) ?? []),
+      );
     }
     const ratingMap = new Map<string, { avg: number; count: number }>();
     for (const r of reviewAgg) {

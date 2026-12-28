@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import { Router } from "express";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { and, desc, eq, gte, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../db/index.js";
 import {
@@ -16,6 +16,7 @@ import {
   payments,
   printSettings,
   products,
+   reviews,
   storeSettings,
 } from "../../db/schema.js";
 import { getEnv } from "../env.js";
@@ -91,15 +92,72 @@ const createOrderSchema = z.object({
 });
 
 interface DiscountTier {
+  id?: string;
   minQty: number;
-  discountPercent: number;
+  maxQty?: number | null;
+  pricePerPc?: number;
+  discountPercent?: number;
+  active?: boolean;
 }
 
-interface PrintType {
+interface StoredDiscountConfig {
+  active: boolean;
+  tiers: DiscountTier[];
+}
+
+interface PrintOptionItem {
   id: string;
   name: string;
-  enabled: boolean;
-  pricePerPiece: number;
+  size?: string;
+  pricePerPc: number;
+  active: boolean;
+}
+
+interface PrintTypeConfig {
+  id: string;
+  key?: string;
+  name: string;
+  active?: boolean;
+  enabled?: boolean;
+  pricePerPiece?: number;
+  options?: PrintOptionItem[];
+}
+
+interface StorePrintOption {
+  id: string;
+  group: string;
+  label: string;
+  unitPrice: number;
+}
+
+function flattenPrintOptions(raw: PrintTypeConfig[]): StorePrintOption[] {
+  const result: StorePrintOption[] = [];
+  for (const pt of raw) {
+    if (Array.isArray(pt.options)) {
+      if (pt.active === false) continue;
+      if (pt.key === "none") {
+        result.push({ id: "none", group: "No Print", label: pt.name || "No Print", unitPrice: 0 });
+        continue;
+      }
+      for (const opt of pt.options) {
+        if (!opt.active) continue;
+        result.push({
+          id: opt.id,
+          group: pt.name,
+          label: opt.size ? `${opt.name} (${opt.size})` : opt.name,
+          unitPrice: Number(opt.pricePerPc),
+        });
+      }
+    } else if (pt.enabled) {
+      result.push({
+        id: pt.id,
+        group: pt.name,
+        label: pt.name,
+        unitPrice: Number(pt.pricePerPiece ?? 0),
+      });
+    }
+  }
+  return result;
 }
 
 function gstRateFor(unitPrice: number): number {
@@ -142,13 +200,19 @@ storeOrdersRouter.post("/", async (req, res, next) => {
       db.select().from(printSettings),
     ]);
 
-    const discountMap = new Map<string, DiscountTier[]>();
+     const discountMap = new Map<string, StoredDiscountConfig>();
     for (const d of allDiscounts) {
-      discountMap.set(`${d.categoryId}::${d.subcategoryId}`, (d.tiers as DiscountTier[]) ?? []);
+      discountMap.set(`${d.categoryId}::${d.subcategoryId}`, {
+        active: d.active,
+        tiers: (d.tiers as DiscountTier[]) ?? [],
+      });
     }
-    const printMap = new Map<string, PrintType[]>();
+    const printMap = new Map<string, StorePrintOption[]>();
     for (const p of allPrint) {
-      printMap.set(`${p.categoryId}::${p.subcategoryId}`, (p.printTypes as PrintType[]) ?? []);
+      printMap.set(
+        `${p.categoryId}::${p.subcategoryId}`,
+        flattenPrintOptions((p.printTypes as PrintTypeConfig[]) ?? []),
+      );
     }
 
     let subtotal = 0;
@@ -164,7 +228,7 @@ storeOrdersRouter.post("/", async (req, res, next) => {
       sizes: Record<string, number>;
       note: string;
       printOptionIds: string[];
-      artwork?: { name: string; mimeType: string; objectKey: string; sizeBytes: number } | null;
+            artwork?: { name: string; mimeType: string; objectKey: string; sizeBytes: number } | null | undefined;
     }[] = [];
 
     for (const line of items) {
@@ -191,20 +255,31 @@ storeOrdersRouter.post("/", async (req, res, next) => {
         return;
       }
 
-      const basePrice = Number(product.price);
+            const basePrice = Number(product.price);
       const pairKey = `${product.categoryId ?? ""}::${product.subcategoryId ?? ""}`;
-      const tiers = [...(discountMap.get(pairKey) ?? [])].sort((a, b) => b.minQty - a.minQty);
-      const matchedTier = tiers.find((t) => qty >= t.minQty);
-      const unitPrice = matchedTier
-        ? Math.round(basePrice * (1 - matchedTier.discountPercent / 100))
-        : basePrice;
+      const discountConfig = discountMap.get(pairKey);
+      let unitPrice = basePrice;
+      if (discountConfig?.active) {
+        const tiers = [...discountConfig.tiers]
+          .filter((t) => t.active !== false)
+          .sort((a, b) => b.minQty - a.minQty);
+        const matchedTier = tiers.find(
+          (t) => qty >= t.minQty && (t.maxQty == null || qty <= t.maxQty),
+        );
+        if (matchedTier) {
+          unitPrice =
+            typeof matchedTier.pricePerPc === "number"
+              ? Math.min(Number(matchedTier.pricePerPc), basePrice)
+              : Math.round(basePrice * (1 - (matchedTier.discountPercent ?? 0) / 100));
+        }
+      }
 
       const availablePrint = printMap.get(pairKey) ?? [];
       let printUnitPrice = 0;
       if (product.kind !== "exclusive" && !line.printOptionIds.includes("none")) {
         for (const optId of new Set(line.printOptionIds)) {
-          const found = availablePrint.find((pt) => pt.id === optId && pt.enabled);
-          if (found) printUnitPrice += found.pricePerPiece;
+          const found = availablePrint.find((pt) => pt.id === optId);
+          if (found) printUnitPrice += found.unitPrice;
         }
       }
 
@@ -374,7 +449,47 @@ storeOrdersRouter.get("/", async (req, res, next) => {
       .from(orders)
       .where(eq(orders.customerId, req.customer!.id))
       .orderBy(desc(orders.createdAt));
-    res.json({ items: list });
+
+    if (list.length === 0) {
+      res.json({ items: [] });
+      return;
+    }
+
+    const orderIds = list.map((o) => o.id as never);
+    const [allItems, allReviews] = await Promise.all([
+      db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds)),
+      db.select({ orderId: reviews.orderId, productId: reviews.productId }).from(reviews).where(inArray(reviews.orderId, orderIds)),
+    ]);
+
+    const reviewedByOrder = new Map<string, string[]>();
+    for (const rv of allReviews) {
+      if (!rv.orderId || !rv.productId) continue;
+      const key = String(rv.orderId);
+      const arr = reviewedByOrder.get(key) ?? [];
+      arr.push(String(rv.productId));
+      reviewedByOrder.set(key, arr);
+    }
+
+    const env = getEnv();
+    const s3Base = env.AWS_ENDPOINT_URL_S3.replace(/\/+$/, "");
+    const itemsByOrder = new Map<string, typeof allItems>();
+    for (const it of allItems) {
+      const key = String(it.orderId);
+      const arr = itemsByOrder.get(key) ?? [];
+      arr.push(it);
+      itemsByOrder.set(key, arr);
+    }
+
+     const enriched = list.map((o) => ({
+      ...o,
+      reviewedProductIds: reviewedByOrder.get(String(o.id)) ?? [],
+      items: (itemsByOrder.get(String(o.id)) ?? []).map((it) => ({
+        ...it,
+        image: it.productImageKey ? `${s3Base}/${env.S3_BUCKET_PRODUCT_IMAGES}/${it.productImageKey}` : "",
+      })),
+    }));
+
+    res.json({ items: enriched });
   } catch (err) {
     next(err);
   }
@@ -442,6 +557,105 @@ storeOrdersRouter.post("/:id/cancel", async (req, res, next) => {
     });
 
     res.json({ ok: true, status: "Cancelled" });
+  } catch (err) {
+    next(err);
+  }
+});
+storeOrdersRouter.post("/razorpay/order", async (req, res, next) => {
+  try {
+    const orderId = String(req.body?.orderId ?? "");
+    if (!orderId) {
+      res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "orderId is required" } });
+      return;
+    }
+    const env = getEnv();
+    if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
+      res.status(500).json({ error: { code: "CONFIG_ERROR", message: "Razorpay is not configured" } });
+      return;
+    }
+
+    const db = getDb();
+    const [ord] = await db
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId as never), eq(orders.customerId, req.customer!.id)))
+      .limit(1);
+    if (!ord) {
+      res.status(404).json({ error: { code: "NOT_FOUND", message: "Order not found" } });
+      return;
+    }
+
+    const amountPaise = Math.round(Number(ord.totalAmount) * 100);
+    const auth = Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString("base64");
+    const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        amount: amountPaise,
+        currency: "INR",
+        receipt: ord.orderNumber,
+      }),
+    });
+    if (!rzpRes.ok) {
+      const errText = await rzpRes.text();
+      res.status(502).json({ error: { code: "RAZORPAY_ERROR", message: errText } });
+      return;
+    }
+    const rzpOrder = (await rzpRes.json()) as { id: string; amount: number; currency: string };
+    res.json({ razorpayOrderId: rzpOrder.id, amount: rzpOrder.amount, currency: rzpOrder.currency, keyId: env.RAZORPAY_KEY_ID });
+  } catch (err) {
+    next(err);
+  }
+});
+
+storeOrdersRouter.post("/razorpay/verify", async (req, res, next) => {
+  try {
+    const { orderId, razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body ?? {};
+    if (!orderId || !razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Missing Razorpay verification fields" } });
+      return;
+    }
+    const env = getEnv();
+    if (!env.RAZORPAY_KEY_SECRET) {
+      res.status(500).json({ error: { code: "CONFIG_ERROR", message: "Razorpay secret missing" } });
+      return;
+    }
+
+    const expected = crypto
+      .createHmac("sha256", env.RAZORPAY_KEY_SECRET)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest("hex");
+
+    if (expected !== razorpay_signature) {
+      res.status(400).json({ error: { code: "INVALID_SIGNATURE", message: "Payment signature verification failed" } });
+      return;
+    }
+
+    const db = getDb();
+    const [ord] = await db
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, String(orderId) as never), eq(orders.customerId, req.customer!.id)))
+      .limit(1);
+    if (!ord) {
+      res.status(404).json({ error: { code: "NOT_FOUND", message: "Order not found" } });
+      return;
+    }
+
+    await db
+      .update(payments)
+      .set({
+        status: "paid",
+        amountPaid: ord.totalAmount,
+        reference: String(razorpay_payment_id),
+        transactionDate: new Date().toISOString(),
+      })
+      .where(eq(payments.orderId, String(ord.id)));
+
+    res.json({ ok: true, paymentId: String(razorpay_payment_id) });
   } catch (err) {
     next(err);
   }
