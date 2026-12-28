@@ -132,8 +132,22 @@ export function salesSeries(orders: Order[], range: DateRange): SeriesPoint[] {
   return [...buckets.values()];
 }
 
+const BACKEND_STATUS_TO_KEY: Record<string, string> = {
+  "Order Placed": "placed",
+  Confirmed: "confirmed",
+  "In Production": "packed",
+  "Quality Check": "shipped",
+  Dispatched: "out_for_delivery",
+  Delivered: "delivered",
+  Cancelled: "cancelled",
+};
+
 export function statusBreakdown(orders: Order[]) {
-  return ORDER_STATUSES.map((s) => ({ status: s, label: ORDER_STATUS_LABEL[s], count: orders.filter((o) => o.status === s).length }));
+  return ORDER_STATUSES.map((s) => ({
+    status: s,
+    label: ORDER_STATUS_LABEL[s],
+    count: orders.filter((o) => (BACKEND_STATUS_TO_KEY[o.status] ?? o.status) === s).length,
+  }));
 }
 
 export interface GroupRow {

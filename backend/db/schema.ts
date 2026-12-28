@@ -113,6 +113,7 @@ export const discountConfigs = pgTable(
     id: pk(),
     categoryId: text("category_id").notNull(),
     subcategoryId: text("subcategory_id").notNull(),
+    active: boolean("active").notNull().default(true),
     tiers: jsonb("tiers").notNull().default([]),
     createdAt: ts("created_at").notNull().defaultNow(),
     updatedAt: ts("updated_at").notNull().defaultNow(),

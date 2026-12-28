@@ -2,8 +2,10 @@ import { Outlet } from "@tanstack/react-router";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/sidebar/AppSidebar";
 import { AdminHeader } from "@/components/header/AdminHeader";
+import { useIsMutating } from "@tanstack/react-query";
 
 export function AdminLayout() {
+  const isMutating = useIsMutating();
   return (
     <SidebarProvider>
       <div className="flex min-h-screen w-full">
@@ -15,6 +17,19 @@ export function AdminLayout() {
           </main>
         </SidebarInset>
       </div>
+      {isMutating > 0 && (
+  <div className="fixed inset-0 z-50 grid place-items-center bg-background/75 backdrop-blur-sm">
+    <div className="flex flex-col items-center gap-3 rounded-2xl border bg-card px-8 py-6 shadow-lg">
+      <div className="relative grid size-16 place-items-center">
+        <span className="absolute inset-0 animate-spin rounded-full border-4 border-primary/20 border-t-primary" />
+        <span className="grid size-11 place-items-center rounded-full bg-primary text-[11px] font-black tracking-widest text-primary-foreground">
+          INC
+        </span>
+      </div>
+      <p className="text-sm font-semibold text-foreground">Saving changes…</p>
+    </div>
+  </div>
+)}
     </SidebarProvider>
   );
 }

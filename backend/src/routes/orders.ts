@@ -3,7 +3,7 @@ import { GetObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { and, asc, desc, eq, gte, ilike, inArray, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { orderFiles, orderItems, orderStatusHistory, orders, payments } from "../../db/schema.js";
+import { orderFiles, orderItems, orders, orderStatusHistory, payments, printSettings, products } from "../../db/schema.js";
 import { getDb, getPool } from "../db/index.js";
 import { getEnv } from "../env.js";
 import { invalidateCache } from "../lib/cache.js";
@@ -174,14 +174,49 @@ ordersRouter.get("/:id", async (req, res, next) => {
         gstAmount: Number(order.gstAmount),
         totalAmount: Number(order.totalAmount),
       },
-      items: items.map((it) => ({
-        ...it,
-        id: String(it.id),
-        orderId: String(it.orderId),
-        productId: it.productId ? String(it.productId) : null,
-        unitPrice: Number(it.unitPrice),
-        printUnitPrice: Number(it.printUnitPrice),
-      })),
+           items: await (async () => {
+        const env = getEnv();
+        const s3Base = env.AWS_ENDPOINT_URL_S3.replace(/\/+$/, "");
+        const allPrint = await db.select().from(printSettings);
+        const prodIds = items.map((it) => it.productId).filter(Boolean) as never[];
+        const prodRows = prodIds.length > 0 ? await db.select().from(products).where(inArray(products.id, prodIds)) : [];
+        const prodMap = new Map(prodRows.map((p) => [String(p.id), p]));
+
+        return items.map((it) => {
+          const prod = it.productId ? prodMap.get(String(it.productId)) : undefined;
+          const cust = (it.customization ?? {}) as Record<string, unknown>;
+         const printIds = Array.isArray(cust["printOptionIds"]) ? (cust["printOptionIds"] as string[]) : [];
+          const ps = allPrint.find(
+            (p) => p.categoryId === (prod?.categoryId ?? it.categoryId) && p.subcategoryId === prod?.subcategoryId,
+          );
+          const printOptions: { id: string; name: string; pricePerPc: number }[] = [];
+          if (ps && Array.isArray(ps.printTypes)) {
+            for (const pt of ps.printTypes as { name: string; options?: { id: string; name: string; size?: string; pricePerPc: number }[] }[]) {
+              for (const opt of pt.options ?? []) {
+                if (printIds.includes(opt.id)) {
+                  printOptions.push({
+                    id: opt.id,
+                    name: opt.size ? `${pt.name} - ${opt.name} (${opt.size})` : `${pt.name} - ${opt.name}`,
+                    pricePerPc: Number(opt.pricePerPc ?? 0),
+                  });
+                }
+              }
+            }
+          }
+          return {
+            ...it,
+            id: String(it.id),
+            orderId: String(it.orderId),
+            productId: it.productId ? String(it.productId) : null,
+            unitPrice: Number(it.unitPrice),
+            printUnitPrice: Number(it.printUnitPrice),
+            image: it.productImageKey ? `${s3Base}/${env.S3_BUCKET_PRODUCT_IMAGES}/${it.productImageKey}` : undefined,
+            subcategoryId: prod?.subcategoryId ?? null,
+            mrp: prod?.mrp ? Number(prod.mrp) : Number(it.unitPrice),
+            printOptions,
+          };
+        });
+      })(),
       history: history.map((h) => ({ ...h, id: String(h.id), orderId: String(h.orderId) })),
       payment: payment
         ? {

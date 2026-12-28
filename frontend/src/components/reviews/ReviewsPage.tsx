@@ -29,7 +29,10 @@ export function ReviewsPage() {
   const { data: exclusiveData } = useProducts({ kind: "exclusive", pageSize: 50 });
   const updateReviewStatus = useUpdateReviewStatus();
   const deleteReview = useDeleteReview();
-  const reviews = (reviewsData?.items ?? []) as Review[];
+    const reviews = ((reviewsData?.items ?? []) as Review[]).map((r) => ({
+    ...r,
+    status: ((r.status as string) === "rejected" ? "hidden" : r.status) as ReviewStatus,
+  }));
   const customers = (customersData?.items ?? []) as Customer[];
   const products = productsData?.items ?? [];
   const exclusive = exclusiveData?.items ?? [];

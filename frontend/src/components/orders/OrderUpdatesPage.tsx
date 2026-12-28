@@ -21,7 +21,19 @@ import type { Order, OrderStatus, Payment } from "@/types";
 export function OrderUpdatesPage() {
   const { data: ordersData } = useOrders({ pageSize: 50 });
   const { data: paymentsData } = usePayments({ pageSize: 50 });
-  const orders = (ordersData?.items ?? []) as Order[];
+   const STATUS_MAP: Record<string, OrderStatus> = {
+    "Order Placed": "placed",
+    Confirmed: "confirmed",
+    "In Production": "packed",
+    "Quality Check": "shipped",
+    Dispatched: "out_for_delivery",
+    Delivered: "delivered",
+    Cancelled: "cancelled",
+  };
+  const orders = ((ordersData?.items ?? []) as Order[]).map((o) => ({
+    ...o,
+    status: STATUS_MAP[o.status] ?? o.status,
+  }));
   const payments = (paymentsData?.items ?? []) as Payment[];
   const { filters, setFilters, reset } = useSalesFilters("/admin/order-updates");
   const filtered = filterOrders(orders, payments, filters).filter((o) => isFulfilmentStatus(o.status));
@@ -69,16 +81,16 @@ export function OrderUpdatesPage() {
     <ToggleGroup type="single" value={activeColumn} onValueChange={jumpToColumn} aria-label="Fulfilment columns" className="w-full justify-start gap-2 overflow-x-auto pb-2 md:hidden">
       {ORDER_STATUS_SEQUENCE.map((status) => <ToggleGroupItem key={status} value={status} className="min-h-10 shrink-0 gap-2 whitespace-nowrap px-3" aria-label={`Jump to ${ORDER_STATUS_LABEL[status]}`}><span>{ORDER_STATUS_LABEL[status]}</span><span className="tabular rounded bg-muted px-1.5 text-xs text-muted-foreground">{filtered.filter((o) => o.status === status).length}</span></ToggleGroupItem>)}
     </ToggleGroup>
-    <div ref={boardRef} onScroll={syncActiveColumn} className="flex min-w-0 snap-x snap-mandatory gap-4 overflow-x-auto pb-4" aria-label="Fulfilment board" tabIndex={0}>
+       <div ref={boardRef} onScroll={syncActiveColumn} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Fulfilment board" tabIndex={0}>
       {ORDER_STATUS_SEQUENCE.map((status) => {
         const group = filtered.filter((o) => o.status === status).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        return <section key={status} data-status={status} aria-label={ORDER_STATUS_LABEL[status]} className="w-[85vw] max-w-sm shrink-0 snap-start last:mr-[max(0px,calc(100%-min(85vw,24rem)))] sm:w-72 sm:last:mr-[max(0px,calc(100%-18rem))]">
+        return <section key={status} data-status={status} aria-label={ORDER_STATUS_LABEL[status]} className="rounded-xl border bg-muted/20 p-3">
           <header className="mb-3 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b pb-3"><OrderStatusBadge status={status} /><span className="shrink-0 text-xs tabular text-muted-foreground">{group.length}</span></header>
           <div className="max-h-[65vh] space-y-3 overflow-y-auto pr-1">
             {group.map((o) => <article key={o.id} className="rounded-lg border bg-card p-3">
               <Link to="/admin/orders/$id" params={{ id: o.id }} className="text-sm font-semibold hover:underline">{o.orderNumber}</Link>
               <p className="mt-1 truncate text-xs text-muted-foreground">{o.customerName}</p>
-              <div className="my-3 grid grid-cols-[auto_minmax(0,1fr)] gap-2"><ProductThumb src={o.productImage} alt={o.productName} /><div className="min-w-0"><p className="truncate text-xs">{o.productName}</p><p className="break-words text-xs text-muted-foreground">{o.quantity} pcs · {formatINR(o.pricing.total)}</p></div></div>
+                            <div className="my-3 grid grid-cols-[auto_minmax(0,1fr)] gap-2"><ProductThumb src={o.productImage} alt={o.productName} /><div className="min-w-0"><p className="truncate text-xs">{o.productName}</p><p className="break-words text-xs text-muted-foreground">{o.quantity} pcs · {formatINR(o.pricing?.total ?? Number((o as unknown as { totalAmount?: number }).totalAmount ?? 0))}</p></div></div>
               <div className="space-y-1 border-t pt-2">{controls(o)}<p className="text-[10px] text-muted-foreground">{formatDate(o.createdAt)}</p></div>
             </article>)}
             {!group.length && <p className="py-8 text-center text-xs text-muted-foreground">No orders</p>}

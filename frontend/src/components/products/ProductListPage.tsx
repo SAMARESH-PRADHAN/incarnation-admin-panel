@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Download, Eye, MoreHorizontal, Pencil, Plus, Power, PowerOff, Trash2, Package, Gem } from "lucide-react";
+import { Copy, Eye, Gem, MoreHorizontal, Package, Pencil, Plus, Power, PowerOff, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,7 +29,7 @@ import { formatDate, formatINR } from "@/lib/format";
 import { exportToExcel } from "@/lib/export";
 import { ExportButton } from "@/components/common/ExportButton";
 import { endOfDay, startOfDay } from "date-fns";
-import { KIND_META, isStandard, productExportRow, serviceFor } from "./product-kind";
+import { KIND_META, isStandard, productExportRow } from "./product-kind";
 import type { BaseProduct, ProductKind } from "@/types";
 
 interface Filters {
@@ -77,7 +77,7 @@ export function ProductListPage({ kind }: { kind: ProductKind }) {
         code: p.code,
         name: p.name,
         description: p.description,
-        originalPrice: p.price,
+               originalPrice: (p as { mrp?: number }).mrp ?? p.price,
         price: p.price,
         finalPrice: p.price,
         status: p.active ? "active" : "inactive",
@@ -120,10 +120,11 @@ export function ProductListPage({ kind }: { kind: ProductKind }) {
   const edit = (p: BaseProduct) =>
     kind === "standard" ? navigate({ to: "/admin/products/$id/edit", params: { id: p.id } }) : navigate({ to: "/admin/exclusive-products/$id/edit", params: { id: p.id } });
 
-  const toggle = (p: BaseProduct) => {
-    const next = service.toggleStatus(p.id);
-    toast.success(`${meta.singular} ${next.status === "active" ? "activated" : "deactivated"} successfully.`, { description: p.name });
-  };
+  const toggle = async (p: BaseProduct) => {
+  const nextActive = p.status !== "active";
+  await toggleStatus.mutateAsync({ id: p.id, active: nextActive });
+  toast.success(`${meta.singular} ${nextActive ? "activated" : "deactivated"} successfully.`, { description: p.name });
+};
 
   const exportExcel = async () => {
     return exportToExcel(`incarnation-${kind === "standard" ? "products" : "exclusive-products"}-${formatDate(new Date()).replace(/ /g, "-")}`, [
@@ -170,8 +171,18 @@ export function ProductListPage({ kind }: { kind: ProductKind }) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuItem onSelect={() => void view(p)}><Eye /> View</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => void edit(p)}><Pencil /> Edit</DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void view(p)}><Eye /> View</DropdownMenuItem>
+       <DropdownMenuItem onSelect={() => void edit(p)}><Pencil /> Edit</DropdownMenuItem>
+       <DropdownMenuItem
+         onSelect={() =>
+           void navigate({
+             to: kind === "standard" ? "/admin/products/new" : "/admin/exclusive-products/new",
+             search: { copyId: p.id } as never,
+           })
+         }
+       >
+         <Copy /> Copy
+       </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => toggle(p)}>
             {p.status === "active" ? <><PowerOff /> Deactivate</> : <><Power /> Activate</>}
           </DropdownMenuItem>

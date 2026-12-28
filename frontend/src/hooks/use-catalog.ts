@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiFetch } from "@/lib/api-client";
+import type { DiscountTier, PrintTypeConfig } from "@/types";
 
 export interface ProductItem {
   id: string;
@@ -149,7 +150,8 @@ export function usePrintSettings() {
           id: string;
           categoryId: string;
           subcategoryId: string;
-          printTypes: { id: string; name: string; enabled: boolean; pricePerPiece: number }[];
+          printTypes: PrintTypeConfig[];
+          updatedAt: string;
         }[];
       }>("/print-settings"),
     staleTime: 30_000,
@@ -162,7 +164,7 @@ export function useSavePrintSettings() {
     mutationFn: (payload: {
       categoryId: string;
       subcategoryId: string;
-      printTypes: { id: string; name: string; enabled: boolean; pricePerPiece: number }[];
+      printTypes: PrintTypeConfig[];
     }) => apiFetch("/print-settings", { method: "PUT", body: JSON.stringify(payload) }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["print-settings"] });
@@ -179,8 +181,10 @@ export function useDiscounts() {
           id: string;
           categoryId: string;
           subcategoryId: string;
-          tiers: { minQty: number; discountPercent: number }[];
+          active: boolean;
+          tiers: DiscountTier[];
           basePrice: number | null;
+          updatedAt: string;
         }[];
       }>("/discounts"),
     staleTime: 30_000,
@@ -193,7 +197,8 @@ export function useSaveDiscounts() {
     mutationFn: (payload: {
       categoryId: string;
       subcategoryId: string;
-      tiers: { minQty: number; discountPercent: number }[];
+      active: boolean;
+      tiers: DiscountTier[];
     }) => apiFetch("/discounts", { method: "PUT", body: JSON.stringify(payload) }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["discounts"] });

@@ -165,3 +165,94 @@ storeAuthRouter.post("/logout", async (req, res, next) => {
 storeAuthRouter.get("/me", requireCustomerAuth, (req, res) => {
   res.json({ customer: req.customer });
 });
+
+storeAuthRouter.post("/google", async (req, res, next) => {
+  try {
+    const credential = typeof req.body?.credential === "string" ? req.body.credential : "";
+    if (!credential) {
+      res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Missing Google credential" } });
+      return;
+    }
+
+    const env = getEnv();
+    const verifyRes = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(credential)}`);
+    if (!verifyRes.ok) {
+      res.status(401).json({ error: { code: "INVALID_GOOGLE_TOKEN", message: "Invalid Google token" } });
+      return;
+    }
+    const payload = (await verifyRes.json()) as {
+      aud?: string;
+      email?: string;
+      email_verified?: string;
+      name?: string;
+    };
+
+    if (env.GOOGLE_CLIENT_ID && payload.aud !== env.GOOGLE_CLIENT_ID) {
+      res.status(401).json({ error: { code: "INVALID_GOOGLE_AUD", message: "Google client mismatch" } });
+      return;
+    }
+    if (!payload.email || payload.email_verified !== "true") {
+      res.status(401).json({ error: { code: "UNVERIFIED_EMAIL", message: "Google email is not verified" } });
+      return;
+    }
+
+    const email = payload.email.toLowerCase();
+    const db = getDb();
+    let [customer] = await db
+      .select({
+        id: customers.id,
+        name: customers.name,
+        email: customers.email,
+        phone: customers.phone,
+        status: customers.status,
+      })
+      .from(customers)
+      .where(sql`lower(${customers.email}) = ${email}`)
+      .limit(1);
+
+    if (!customer) {
+      const [created] = await db
+        .insert(customers)
+        .values({
+          name: payload.name?.trim() || email.split("@")[0]!,
+          email,
+          phone: "0000000000",
+          passwordHash: null,
+          address: {},
+        })
+        .returning({
+          id: customers.id,
+          name: customers.name,
+          email: customers.email,
+          phone: customers.phone,
+          status: customers.status,
+        });
+      customer = created!;
+    }
+
+    if (customer.status !== "active") {
+      res.status(403).json({ error: { code: "ACCOUNT_INACTIVE", message: "Account is inactive" } });
+      return;
+    }
+
+    const token = crypto.randomBytes(32).toString("hex");
+    const expiresAt = new Date(Date.now() + SESSION_TTL_MS).toISOString();
+    await db.insert(customerSessions).values({
+      tokenHash: hashSessionToken(token),
+      customerId: customer.id,
+      expiresAt,
+    });
+    setSessionCookie(res, token);
+
+    res.json({
+      customer: {
+        id: String(customer.id),
+        name: customer.name,
+        email: customer.email,
+        phone: customer.phone,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});

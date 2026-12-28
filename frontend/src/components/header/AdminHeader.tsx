@@ -15,7 +15,7 @@ import { SEGMENT_LABEL } from "@/config/navigation";
 import { useSettings } from "@/hooks/use-store";
 import { useLogout } from "@/hooks/use-auth";
 import { initials } from "@/lib/format";
-import { GlobalSearch } from "./GlobalSearch";
+
 import { ThemeToggle } from "./ThemeToggle";
 import { toast } from "sonner";
 
@@ -69,9 +69,9 @@ export function AdminHeader() {
         <p className="truncate text-sm font-semibold leading-tight sm:mt-0.5">{title}</p>
       </div>
       <div className="flex items-center gap-1.5 md:gap-2">
-        <div className="w-9 md:w-64">
+        {/* <div className="w-9 md:w-64">
           <GlobalSearch />
-        </div>
+        </div> */}
         <ThemeToggle />
         <DropdownMenu>
           <DropdownMenuTrigger className="flex items-center gap-2 rounded-full p-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/60" aria-label="Admin profile menu">
