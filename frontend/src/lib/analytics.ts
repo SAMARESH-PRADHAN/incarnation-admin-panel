@@ -5,7 +5,7 @@ import { inRange, previousRange, rangeDays, type DateRange } from "./date-range"
 import type { Customer, Order, Payment, PaymentStatus, Review } from "@/types";
 
 export const orderCategoryId = (o: Order) => o.categoryId ?? EXCLUSIVE_CATEGORY_ID;
-export const isRevenueOrder = (o: Order) => o.status !== "cancelled";
+export const isRevenueOrder = (o: Order) => String(o.status).toLowerCase() !== "cancelled";
 
 export function ordersInRange(orders: Order[], range: DateRange) {
   return orders.filter((o) => inRange(o.createdAt, range));
@@ -62,7 +62,7 @@ function periodMetrics(orders: Order[], payments: Map<string, Payment>) {
   let pending = 0;
   let completed = 0;
   for (const o of orders) {
-    const p = payments.get(o.paymentId);
+    const p = payments.get(o.paymentId) ?? [...payments.values()].find((x) => String(x.orderId) === String(o.id));
     if (!p) continue;
     if (p.status === "pending" || p.status === "partially_paid") pending += p.amount - p.amountPaid;
     if (p.status === "paid") completed += p.amountPaid;

@@ -67,7 +67,7 @@ export function OrdersListPage() {
       {
         name: "Orders",
         rows: filtered.map((o) => {
-          const p = payById.get(o.paymentId);
+         const p = payById.get(o.paymentId) ?? payments.find((x) => String(x.orderId) === String(o.id));
           return {
             "Order No.": o.orderNumber,
             Date: new Date(o.createdAt),
@@ -86,7 +86,7 @@ export function OrdersListPage() {
                 Number((o as unknown as { couponDiscountAmount?: number }).couponDiscountAmount ?? 0),
             "GST (₹)": o.pricing?.gst ?? Number((o as unknown as { gstAmount?: number }).gstAmount ?? 0),
             "Total (₹)": o.pricing?.total ?? Number((o as unknown as { totalAmount?: number }).totalAmount ?? 0),
-            Status: ORDER_STATUS_LABEL[o.status],
+           Status: ORDER_STATUS_LABEL[o.status] ?? o.status,
             Payment: p ? PAYMENT_STATUS_LABEL[p.status] : "—",
             Method: p?.method ?? "—",
           };
@@ -173,7 +173,7 @@ export function OrdersListPage() {
       id: "payment",
       header: "Payment",
       cell: (o) => {
-        const p = payById.get(o.paymentId);
+            const p = payById.get(o.paymentId) ?? payments.find((x) => String(x.orderId) === String(o.id));
         return p ? <PaymentStatusBadge status={p.status} /> : "—";
       },
     },
@@ -217,7 +217,7 @@ export function OrdersListPage() {
           onRowClick={view}
           empty={<EmptyState icon={ShoppingBag} title="No orders found" description="Try a different search or clear the filters." actions={<Button variant="outline" onClick={reset}>Reset Filters</Button>} />}
           mobileCard={(o) => {
-            const p = payById.get(o.paymentId);
+                    const p = payById.get(o.paymentId) ?? payments.find((x) => String(x.orderId) === String(o.id));
             return (
               <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
                 <Link to="/admin/orders/$id" params={{ id: o.id }} className="min-w-0">
