@@ -69,7 +69,9 @@ const createOrderSchema = z.object({
   billingAddress: z.record(z.string(), z.unknown()).optional(),
   paymentMethod: z.enum(["UPI", "Bank Transfer", "Card", "Cheque", "Cash"]),
   couponCode: z.string().trim().optional(),
-  notes: z.string().trim().max(1000).optional(),
+    notes: z.string().trim().max(1000).optional(),
+   razorpayPaymentId: z.string().trim().optional(),
+  paymentPlan: z.enum(["full", "half"]).default("full"),
   items: z
     .array(
       z.object({
@@ -346,12 +348,12 @@ storeOrdersRouter.post("/", async (req, res, next) => {
         couponDiscountAmount = Math.min(Math.round(capped), subtotal);
       }
     }
-
-    const taxableAmount = Math.max(0, subtotal - couponDiscountAmount);
+ const itemsTotal = subtotal + printCostTotal;
+      const taxableAmount = Math.max(0, itemsTotal - couponDiscountAmount);
     const gstRatio = subtotal > 0 ? taxableAmount / subtotal : 0;
-    const gstAmount = Math.round(gstBeforeCoupon * gstRatio * 100) / 100;
+    const gstAmount = Math.round(taxableAmount * 0.05);
     const shippingFee = totalQty === 0 || taxableAmount >= freeThreshold ? 0 : deliveryFee;
-    const totalAmount = Math.round((taxableAmount + gstAmount + shippingFee + printCostTotal) * 100) / 100;
+    const totalAmount = taxableAmount + gstAmount;
 
     const orderNumber = `INC-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
 
@@ -421,14 +423,18 @@ storeOrdersRouter.post("/", async (req, res, next) => {
         note: "Order placed via storefront",
       });
 
-      await tx.insert(payments).values({
-        orderId: String(ord.id),
-        customerId: customer.id,
-        amount: totalAmount.toFixed(2),
-        amountPaid: "0",
-        method: paymentMethod,
-        status: "pending",
-      });
+         const isPaid = Boolean(parsed.data.razorpayPaymentId);
+   const isHalf = parsed.data.paymentPlan === "half";
+   const paidAmt = isPaid ? (isHalf ? Math.round(totalAmount * 0.5) : totalAmount) : 0;
+   await tx.insert(payments).values({
+     orderId: String(ord.id),
+     customerId: customer.id,
+     amount: totalAmount.toFixed(2),
+     amountPaid: paidAmt.toFixed(2),
+     method: paymentMethod,
+      status: !isPaid ? "pending" : isHalf ? "partial" : "paid",
+     reference: parsed.data.razorpayPaymentId ?? null,
+   });
 
       await tx.delete(cartItems).where(eq(cartItems.customerId, customer.id));
 
@@ -456,10 +462,18 @@ storeOrdersRouter.get("/", async (req, res, next) => {
     }
 
     const orderIds = list.map((o) => o.id as never);
-    const [allItems, allReviews] = await Promise.all([
-      db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds)),
-      db.select({ orderId: reviews.orderId, productId: reviews.productId }).from(reviews).where(inArray(reviews.orderId, orderIds)),
-    ]);
+    const [allItems, allReviews, allPayments] = await Promise.all([
+   db.select().from(orderItems).where(inArray(orderItems.orderId, orderIds)),
+   db.select({ orderId: reviews.orderId, productId: reviews.productId }).from(reviews).where(inArray(reviews.orderId, orderIds)),
+   db.select({ orderId: payments.orderId, status: payments.status, amountPaid: payments.amountPaid }).from(payments).where(inArray(payments.orderId, orderIds)),
+ ]);
+ const payByOrder = new Map(allPayments.map((p) => [String(p.orderId), p]));
+
+//      const allPayments = await db
+//    .select({ orderId: payments.orderId, status: payments.status, amountPaid: payments.amountPaid })
+//    .from(payments)
+//    .where(inArray(payments.orderId, orderIds));
+//  const payByOrder = new Map(allPayments.map((p) => [String(p.orderId), p]));
 
     const reviewedByOrder = new Map<string, string[]>();
     for (const rv of allReviews) {
@@ -482,10 +496,14 @@ storeOrdersRouter.get("/", async (req, res, next) => {
 
      const enriched = list.map((o) => ({
       ...o,
-      reviewedProductIds: reviewedByOrder.get(String(o.id)) ?? [],
+         reviewedProductIds: reviewedByOrder.get(String(o.id)) ?? [],
+   paymentStatus: payByOrder.get(String(o.id))?.status ?? "pending",
+   amountPaid: Number(payByOrder.get(String(o.id))?.amountPaid ?? 0),
       items: (itemsByOrder.get(String(o.id)) ?? []).map((it) => ({
         ...it,
         image: it.productImageKey ? `${s3Base}/${env.S3_BUCKET_PRODUCT_IMAGES}/${it.productImageKey}` : "",
+           paymentStatus: payByOrder.get(String(o.id))?.status ?? "pending",
+   amountPaid: Number(payByOrder.get(String(o.id))?.amountPaid ?? 0),
       })),
     }));
 
@@ -563,9 +581,9 @@ storeOrdersRouter.post("/:id/cancel", async (req, res, next) => {
 });
 storeOrdersRouter.post("/razorpay/order", async (req, res, next) => {
   try {
-    const orderId = String(req.body?.orderId ?? "");
-    if (!orderId) {
-      res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "orderId is required" } });
+    const amountInr = Number(req.body?.amount ?? 0);
+    if (!Number.isFinite(amountInr) || amountInr <= 0) {
+      res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "Valid amount is required" } });
       return;
     }
     const env = getEnv();
@@ -574,30 +592,12 @@ storeOrdersRouter.post("/razorpay/order", async (req, res, next) => {
       return;
     }
 
-    const db = getDb();
-    const [ord] = await db
-      .select()
-      .from(orders)
-      .where(and(eq(orders.id, orderId as never), eq(orders.customerId, req.customer!.id)))
-      .limit(1);
-    if (!ord) {
-      res.status(404).json({ error: { code: "NOT_FOUND", message: "Order not found" } });
-      return;
-    }
-
-    const amountPaise = Math.round(Number(ord.totalAmount) * 100);
+    const amountPaise = Math.round(amountInr * 100);
     const auth = Buffer.from(`${env.RAZORPAY_KEY_ID}:${env.RAZORPAY_KEY_SECRET}`).toString("base64");
     const rzpRes = await fetch("https://api.razorpay.com/v1/orders", {
       method: "POST",
-      headers: {
-        Authorization: `Basic ${auth}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        amount: amountPaise,
-        currency: "INR",
-        receipt: ord.orderNumber,
-      }),
+      headers: { Authorization: `Basic ${auth}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ amount: amountPaise, currency: "INR", receipt: `rcpt_${Date.now()}` }),
     });
     if (!rzpRes.ok) {
       const errText = await rzpRes.text();
@@ -656,6 +656,39 @@ storeOrdersRouter.post("/razorpay/verify", async (req, res, next) => {
       .where(eq(payments.orderId, String(ord.id)));
 
     res.json({ ok: true, paymentId: String(razorpay_payment_id) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+storeOrdersRouter.post("/:id/pay-rest", async (req, res, next) => {
+  try {
+    const orderId = req.params["id"]!;
+    const razorpayPaymentId = String(req.body?.razorpayPaymentId ?? "");
+    if (!razorpayPaymentId) {
+      res.status(400).json({ error: { code: "VALIDATION_ERROR", message: "razorpayPaymentId is required" } });
+      return;
+    }
+    const db = getDb();
+    const [ord] = await db
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId as never), eq(orders.customerId, req.customer!.id)))
+      .limit(1);
+    if (!ord) {
+      res.status(404).json({ error: { code: "NOT_FOUND", message: "Order not found" } });
+      return;
+    }
+    await db
+      .update(payments)
+      .set({
+        status: "paid",
+        amountPaid: ord.totalAmount,
+        reference: razorpayPaymentId,
+        transactionDate: new Date().toISOString(),
+      })
+      .where(eq(payments.orderId, String(ord.id)));
+    res.json({ ok: true });
   } catch (err) {
     next(err);
   }

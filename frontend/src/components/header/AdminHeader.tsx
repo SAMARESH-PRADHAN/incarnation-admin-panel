@@ -16,6 +16,7 @@ import { useSettings } from "@/hooks/use-store";
 import { useLogout } from "@/hooks/use-auth";
 import { initials } from "@/lib/format";
 
+import { ParentCompanyBadge } from "./ParentCompanyBadge";
 import { ThemeToggle } from "./ThemeToggle";
 import { toast } from "sonner";
 
@@ -68,7 +69,8 @@ export function AdminHeader() {
         </nav>
         <p className="truncate text-sm font-semibold leading-tight sm:mt-0.5">{title}</p>
       </div>
-      <div className="flex items-center gap-1.5 md:gap-2">
+      <ParentCompanyBadge />
+      <div className="flex flex-1 items-center justify-end gap-1.5 md:gap-2">
         {/* <div className="w-9 md:w-64">
           <GlobalSearch />
         </div> */}

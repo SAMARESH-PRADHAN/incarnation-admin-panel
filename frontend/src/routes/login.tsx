@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { fetchAuthMe, useLogin } from "@/hooks/use-auth";
 import { pageHead } from "@/lib/seo";
+import logoLight from "/incarnation-logo-light.png";
 
 export const Route = createFileRoute("/login")({
   ssr: false,
@@ -55,10 +56,9 @@ function LoginPage() {
     <div className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       <aside className="relative hidden overflow-hidden bg-sidebar p-12 text-sidebar-foreground lg:flex lg:flex-col lg:justify-between">
         <div className="hairline-grid absolute inset-0 opacity-30" aria-hidden />
-        <div className="relative flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-lg bg-sidebar-primary font-display text-2xl text-sidebar-primary-foreground">I</span>
-          <span className="font-display text-2xl text-sidebar-accent-foreground">Incarnation</span>
-        </div>
+       <div className="relative">
+  <img src={logoLight} alt="Incarnation" width={1200} height={143} className="h-auto w-[260px]" />
+</div>
         <div className="relative max-w-md space-y-6">
           <p className="eyebrow text-sidebar-muted">Admin Panel</p>
           <h1 className="font-display text-5xl leading-[1.05] text-sidebar-accent-foreground">

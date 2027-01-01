@@ -22,17 +22,18 @@ import { useBadges } from "@/hooks/use-operations";
 import { useLogout } from "@/hooks/use-auth";
 import { initials } from "@/lib/format";
 import { toast } from "sonner";
+import logoLight from "/incarnation-logo-light.png";
 
 export function BrandMark({ compact = false }: { compact?: boolean }) {
-  return (
-    <div className="flex items-center gap-2.5">
+  if (compact) {
+    return (
       <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-sidebar-primary font-display text-lg text-sidebar-primary-foreground">I</span>
-      {!compact && (
-        <span className="flex min-w-0 flex-col leading-none">
-          <span className="font-display text-lg tracking-wide text-sidebar-accent-foreground">Incarnation</span>
-          <span className="mt-1 text-[10px] font-medium uppercase tracking-[0.22em] text-sidebar-muted">Admin Panel</span>
-        </span>
-      )}
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2 px-1">
+      <img src={logoLight} alt="Incarnation" width={1200} height={143} className="h-auto w-[180px]" />
+      <span className="text-[10px] font-medium uppercase leading-none tracking-[0.22em] text-sidebar-muted">Admin Panel</span>
     </div>
   );
 }

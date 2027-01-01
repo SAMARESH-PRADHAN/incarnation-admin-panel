@@ -63,7 +63,7 @@ const REVIEW_META: Record<ReviewStatus, { tone: Tone; icon: LucideIcon }> = {
 };
 
 const DB_STATUS_MAP: Record<string, OrderStatus> = {
-  "Order Placed": "order_placed",
+  "Order Placed": "placed",
   Confirmed: "confirmed",
   "In Production": "packed",
   "Quality Check": "packed",
@@ -80,8 +80,9 @@ export function OrderStatusBadge({ status }: { status: OrderStatus | string }) {
 }
 
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
-  const m = PAYMENT_META[status];
-  return <Pill tone={m.tone} icon={m.icon}>{PAYMENT_STATUS_LABEL[status]}</Pill>;
+   const normalized = (status as string) === "partial" ? "partially_paid" : status;
+  const m = PAYMENT_META[normalized] ?? PAYMENT_META.pending;
+  return <Pill tone={m.tone} icon={m.icon}>{normalized === "partially_paid" ? "Partial" : PAYMENT_STATUS_LABEL[normalized]}</Pill>;
 }
 
 export function ReviewStatusBadge({ status }: { status: ReviewStatus }) {
